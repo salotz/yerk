@@ -2,14 +2,15 @@
 
 ## Phase 0 — Policy
 
-- [ ] Q1–Q12 discussed / locked enough to draft ([decisions.md](./decisions.md))
-- [ ] Non-goals explicit in plan (templates, hooks, composer, ADR 009)
+- [ ] Q1–Q13 discussed / locked enough to draft ([decisions.md](./decisions.md))
+- [x] Concrete design written ([design.md](./design.md))
+- [x] Non-goals explicit in plan (templates, hooks, composer, ADR 009, bimker)
 
 ## Phase 1 — ADR
 
 - [ ] ADR drafted under `design/decisions/`
 - [ ] Operator accept (or revise)
-- [ ] Domain spine: Local noun, apply verb, lifecycle table
+- [ ] Domain spine: Local noun, install verb, lifecycle table
 - [ ] ADR 003 path sketch amended by pointer
 
 ## Phase 2 — Handoff

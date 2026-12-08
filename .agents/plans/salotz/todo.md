@@ -16,9 +16,10 @@ Plan: [./ci-pipelines/](./ci-pipelines/).
 
 ### host-local-staging
 
-Design-only: apply host-local files (DVC `config.local`, etc.) into workspaces
-and replicas; host identity; lifecycle vs `ensure`; **git-config locals**
-(LFS skip-smudge). **Next:** lock Q1–Q12 in decisions.md, then ADR.
+Design-only: install host-local files (DVC `config.local`, etc.) into
+workspaces and replicas from a **configurable library root** (this host:
+bimker); host identity; lifecycle vs `ensure`; **git-config locals**
+(LFS skip-smudge). **Next:** lock Q1–Q13 in decisions.md, then ADR.
 Plan: [./host-local-staging/](./host-local-staging/).
 
 ## Backlog

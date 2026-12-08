@@ -1,4 +1,4 @@
-# Plan: host-local staging / inject (design only)
+# Plan: host-local staging / install (design only)
 
 ## Context
 
@@ -11,27 +11,25 @@ editor/host paths, anything that must not be committed.
 Product already anticipated this:
 
 - [design/goals.md](../../../../design/goals.md) — “Staging local configuration”
-  (workspace `.local` and/or `~/.config/yerk/projects/<project>/locals/…`)
 - [design/domain-and-near-term.md](../../../../design/domain-and-near-term.md) —
-  noun **Local (config)**; verb **stage locals**; explicitly out of near-term
+  noun **Local (config)**; verb later (this plan: **install locals**)
 - [ADR 003](../../../../design/decisions/003-config-xdg-and-env.md) — later
   `~/.config/yerk/projects/<name>/locals/`
 - RFC 26 (domain-local `.local` beside a collection) and RFC 28 (PRJX
   `.local` at a project root)
 
-Operator first-pass (this session):
+Idea note (org, 2026-09-25): workspace `.local` propagate; **or** files under
+the tool config dir; **or** “dotfiles or any other location.”
 
-- Library under the yerk config dir: `project-configs/<domain>/<project>/<host>/`
-- Formalize **host** as a product noun
-- Command `stage` (name fuzzy)
-- Formalize project **lifecycle** on a host
-- Bundle steps into a declarative `ensure`
-- Example flow: workspace dir → stage workspace locals → materialize `main` →
-  inject into `main` (then later replicas)
+Operator first-pass (2026-10-07): library under the yerk config dir; command
+`stage`; lifecycle composer `ensure`.
 
-This plan iterates that sketch against shipped ADRs (004, 007, 009, 013, 014,
-016), the materialize-DWIM track (declarative replica ensure, not yet locked),
-and the git-stage word collision in this operator’s workflow.
+**This session (2026-11-23):** the authoring store on this host is **bimker**.
+Configure yerk to look at that tree. A yerk command **installs** files into
+checked-out project workspaces and replicas. Yerk does not own bimker and
+does not hardcode `~/.bimker`.
+
+Concrete design: [design.md](./design.md). Policy Qs: [decisions.md](./decisions.md).
 
 Product rule: do not ship CLI stubs without behavior. This plan produces an
 **ADR** (and pointers). Implementation is a **separate** plan after accept.
@@ -40,249 +38,101 @@ Product rule: do not ship CLI stubs without behavior. This plan produces an
 
 ## Goals
 
-1. Accepted **ADR** for host-local file apply: source tree, host identity,
-   workspace vs replica targets, idempotency, CLI atoms.
+1. Accepted **ADR** for host-local file install: configurable library root,
+   host identity, workspace vs replica targets, copy/link, idempotency, CLI
+   atoms, LFS skip-smudge as git-config (not a file).
 2. Written **lifecycle** (ordered steps) in the ADR / domain spine — even if
    the composer command is deferred.
-3. Clear **non-goals** (templates, hook framework, RFC 26 collection sibling
-   as the only store, sync of locals across hosts).
+3. Clear **non-goals** (templates, hook framework, RFC 26 as the only store,
+   sync of locals across hosts, bimker as a product dependency).
 4. Handoff: implement plan folder or explicit backlog defer.
 
 ## Non-goals (this plan)
 
 - Implementing any new cobra commands
 - Templating (`{{cache_dir}}`), secret injection, git-crypt
-- A general hook system (note integration *points* only)
-- Changing `workspace ensure` into a file copier (ADR 009 stays mkdir-only
-  unless a Q locks otherwise)
-- Reviving top-level `yerk ensure` in the same breath as the atoms (composer
-  is a separate Q)
+- A general hook system (note integration *points* only; org card
+  `20261114T212900` waits on the domain-model refactor)
+- Changing `workspace ensure` into a file copier (ADR 009 stays mkdir-only)
+- Reviving top-level `yerk ensure` in the same breath as the atoms
 - Pull/push (sync-verbs-design)
-- Materialize DWIM (materialize-dwim) — only how locals attach after a replica
-  exists
+- Materialize DWIM — only how locals attach after a replica exists
 - Committing host-private DVC paths as examples (ADR 007)
+- Editing bimker in this plan (dogfood config is a later operator edit)
 
 ---
 
-## Iteration on the first pass
+## Iteration
 
-### What to keep
+### What to keep (from Oct 7)
 
-| First pass | Keep |
+| Item | Keep |
 | --- | --- |
 | Host-specialized files (laptop vs HPC) | Yes — host is a real noun |
-| Split **workspace** locals vs **replica** inject | Yes — different destinations, different tools |
-| Lifecycle as an ordered list of steps | Yes — document even before a composer |
+| Split **workspace** locals vs **replica** install | Yes |
+| Lifecycle as an ordered list | Yes — document even before a composer |
 | DVC `config.local` as the motivating file | Yes |
-| Missing-on-HPC is valid | Yes — empty apply is success |
+| Missing library / missing-on-HPC is success | Yes |
+| Do not name the verb `stage` | Yes — git index collision |
+| Do not overload `workspace ensure` | Yes (ADR 009) |
+| Reserve `.local/yerk/` for placement (ADR 013) | Yes |
+| Auto-install after materialize / replica create | Yes |
 | Later hooks | Integration points only |
 
-### What to change
+### What changed (this session)
 
-**1. Do not invent a sibling silo `project-configs/`.**
+**1. Library root is configured, not implied.**
 
-Config dir already has identity-shaped trees in **state**:
-`$XDG_STATE_HOME/yerk/projects/<domain>/<project>/`. ADR 003 sketched
-`projects/<name>/locals/` (no domain, no host). Align the library with
-**domain + name**, under config (operator-authored), not state
-(tool-written):
+Oct 7 put the SSOT at `$XDG_CONFIG_HOME/yerk/projects/<domain>/<name>/`.
+That is still the **default** when unset (aligns ADR 003 / state identity).
 
-```text
-$XDG_CONFIG_HOME/yerk/projects/<domain>/<name>/
+This host authors the files in bimker (`lib/configs/…`). Yerk grows:
+
+```toml
+[locals]
+root = "~/.bimker/lib/configs/yerk/projects"
+method = "copy"   # or link
 ```
 
-`project-configs/` duplicates “projects” and drifts from state/ADR 003.
+Env: `YERK__LOCALS_ROOT`, `YERK__LOCALS_METHOD`. Bimker is **dogfood**, not
+a product dependency.
 
-**2. Host is an overlay, not the only directory key.**
+**2. CLI verb is `install`, not `apply`.**
 
-The config directory often already lives on one host. A required
-`<host>/` segment is noise when files are not shared across machines.
-It **is** justified when the same tree is synced (bimker `lib/configs/yerk`)
-or copied to HPC.
+Parent still `yerk locals`. Operator language this session is install
+(bimker setups “install” tracked trees onto the host). Internal docs drop
+`stage`.
+
+**3. Copy is the product default; link is first-class.**
+
+Bimker setups usually symlink. Product default stays **copy** (no dangling
+when the library is absent on another machine). `[locals].method = "link"`
+or `--method link` for SSOT-in-bimker.
+
+**4. Do not invent a sibling silo `project-configs/`.**
+
+Layout under the root is still identity-shaped:
 
 ```text
-projects/<domain>/<name>/
-  workspace/                 # all hosts
-  replica/
-  hosts/<host>/
-    workspace/               # overlay, host wins per relative path
-    replica/
+<locals.root>/<domain>/<name>/{workspace,replica,hosts/<host>/{workspace,replica}}/
 ```
-
-**3. Do not name the product verb `stage`.**
-
-Internal docs can keep “stage locals.” CLI `stage` collides with git
-index staging (this operator’s review UI). Prefer parent **`yerk locals`**
-and verb **`apply`**.
-
-**4. Do not overload `workspace ensure` or rush a top-level `ensure`.**
-
-ADR 009 removed top-level `ensure` and locked `workspace ensure` = mkdir
-project workspace only. Materialize-DWIM is separately claiming
-“declarative replica ensure.” A third `ensure` without atoms would mush
-those boundaries.
-
-Atoms first; optional composer (`yerk project ready` or a carefully
-scoped `yerk ensure`) after. **Painkiller:** auto-apply replica locals
-after successful `materialize` / `replica create`.
-
-**5. Reserve `.local/yerk/`.**
-
-ADR 013 walks `<dir>/.local/yerk/config.toml` for **placement style**.
-Staged DVC files must not live in that directory. Operator path
-`<workspace>/.local/config/yerk/` is the better workspace library.
-
-**6. XDG library is the SSOT; workspace `.local` is a materialization;
-replica files are what tools read.**
-
-RFC 26 prefers sharing one file over copying into every worktree. DVC
-does not read a pointer at the workspace — it wants
-`<replica>/.dvc/config.local`. So replica inject is mandatory for that
-class. Workspace staging remains useful as the RFC 26/PRJX-facing copy
-and as the symlink target if we choose links later.
 
 ---
 
 ## Proposed model (defaults for Qs)
 
-### Nouns
+See [design.md](./design.md) for schema, algorithm, packages, tests, and
+implement sequence. Short form:
 
-| Noun | Meaning |
-| --- | --- |
-| **Host name** | Operator identity of this host system (glossary). Not required to equal the kernel hostname (HPC login node, container). |
-| **Locals library** | Operator-authored trees under `$XDG_CONFIG_HOME/yerk/projects/<domain>/<name>/`. |
-| **Workspace locals** | Files whose destination is the **project workspace** (not a git checkout). |
-| **Replica locals** | Files whose destination is a **replica root** (untracked, inside the checkout). |
-| **Apply** | Copy (v1) library files to a destination tree. Idempotent. |
-
-### Host identity
-
-Resolve **this host** as:
-
-1. `YERK__HOST` if set
-2. Else `config.toml` `[host] name = "mantis"`
-3. Else short hostname (`os.Hostname()`, strip domain)
-
-Unknown / unset host still allows **common** `workspace/` and `replica/`
-trees. Overlay `hosts/<name>/` is used only when the resolved name matches
-a directory.
-
-### Library layout
-
-```text
-$XDG_CONFIG_HOME/yerk/
-  config.toml
-  catalog.toml
-  projects/
-    personal/
-      wepy/
-        replica/
-          .dvc/config.local          # optional common
-        hosts/
-          mantis/
-            replica/
-              .dvc/config.local      # laptop cache path
-            workspace/
-              .local/config/yerk/    # optional library copy at workspace
-          # no hosts/hpc-x/ → HPC apply is a no-op
-```
-
-Merge: **common then host overlay**, file-level. Host file replaces the
-same relative path. No deep TOML merge in v1 (these are opaque blobs).
-
-Relative paths under `replica/` are relative to the replica root.
-Relative paths under `workspace/` are relative to the project workspace.
-
-No manifest file in v1. Convention is the mapping. Optional
-`locals.toml` later if ignore-lists / chmod / link-vs-copy per file
-are needed.
-
-Catalog does **not** store these files (portable registry). Config dir
-does (host-local; ADR 007 — examples use fake host names only).
-
-### Destinations (operator example)
-
-| Step | Dest |
-| --- | --- |
-| Apply workspace | `<ws>/.local/config/yerk/.dvc/config.local`, `<ws>/mise.toml` if present in library `workspace/` |
-| Apply replica `main` | `<ws>/main/.dvc/config.local` (style-aware replica path) |
-
-### Apply semantics (v1)
-
-| Dest state | Behavior |
-| --- | --- |
-| Missing | Create parents; copy file |
-| Exists, same bytes | Success (no-op) |
-| Exists, different, **untracked** | **Error** unless `--force` |
-| Exists, **git-tracked** | **Error** (never clobber tracked files) |
-| Dest is a directory when source is a file | Error |
-
-- Never `git add`.
-- Missing library for that project/host → **success, nothing to do**
-  (HPC with no overlay).
-- Bulk selectors: same XOR as other mutators (ids / `--all` / `--tag` /
-  `--domain`).
-- Replica apply requires presence = usable checkout; else error.
-- v1 **copy** (predictable). Symlink (`--link`, or replica → workspace
-  library) is a follow-on.
-
-### Lifecycle (document in ADR / spine)
-
-Ordered steps for one project on one host:
-
-| # | Step | CLI atom today / proposed | Notes |
-| --- | --- | --- | --- |
-| 1 | Register | hand-edit `catalog.toml` | Portable *what* |
-| 2 | Place | hand-edit `config.toml` | Host *how* (ADR 014) |
-| 3 | Ensure workspace | `yerk workspace ensure` | mkdir only (ADR 009) |
-| 4 | Apply workspace locals | `yerk locals apply <id>` | new |
-| 5 | Materialize replica | `yerk materialize` | git checkout (DWIM track separate) |
-| 6 | Apply replica locals | `yerk locals apply <id> <replica>` | new |
-| 7 | Bind style | side effect of mutators | ADR 013 |
-| — | Sync | later | sync-verbs-design |
-| — | Hooks | later | after 3, after 5/6 |
-
-Composer (not v1 of this feature unless Q8 locks it):
-
-```text
-yerk project ready <id>          # 3–6 for default replica
-yerk project ready <id> <rep>    # 3–4 if needed, ensure replica, 6
-```
-
-Name TBD (`ready` vs restoring `ensure`). Do not fold this into
-`workspace ensure`.
-
-### CLI (proposed)
-
-```text
-yerk locals apply <project-id>                 # workspace dest
-yerk locals apply <project-id> <replica>       # replica dest
-yerk locals apply yerk://domain/name/replica
-yerk locals apply --all                        # workspace for each project
-yerk locals apply --all --replicas             # every present replica (later if heavy)
-```
-
-Flags: `--force`, `--dry-run`. Opt-out on git mutators: `--no-locals`.
-
-**Auto-apply (painkiller):** on successful `materialize` and
-`replica create`, run replica apply for that distinguisher. Skip if
-library empty. `workspace ensure` does **not** auto-apply (keeps mkdir
-pure).
-
-### Status / get
-
-v1: no new status column. Failures are command errors. Follow-on: replica
-status flag `locals-missing` / `locals-drift` once apply exists.
-
-### Packages (implement plan, not this one)
-
-```text
-internal/locals   # library resolve, merge overlay, copy apply
-CLI               # yerk locals apply
-project.Resolver  # call apply after materialize / create
-```
-
-Tests: temp `YERK__CONFIG_DIR` only (ADR 007).
+- **Library:** configurable root; default `${YERK__CONFIG_DIR}/projects`.
+- **Host:** `YERK__HOST` → `[host] name` → short hostname; overlay optional.
+- **Install:** copy or link; missing dest create; same bytes no-op;
+  different untracked error unless `--force`; tracked always error.
+- **CLI:** `yerk locals install <id> [replica]`.
+- **Auto:** after `materialize` / `replica create`; not after
+  `workspace ensure`.
+- **LFS:** host `[[projects]] lfs_skip_smudge`; applied on replica install.
+- **Composer / hooks:** document only.
 
 ---
 
@@ -290,15 +140,17 @@ Tests: temp `YERK__CONFIG_DIR` only (ADR 007).
 
 ### Phase 0 — Policy
 
-Lock Q1–Q11 in [decisions.md](./decisions.md).
+Lock Qs in [decisions.md](./decisions.md) (include Q12 LFS and Q13 library
+root / bimker).
 
 **Exit:** enough to write the ADR without re-asking mid-draft.
 
 ### Phase 1 — ADR
 
-Draft **ADR 026** (number at write time; next after 025 if materialize-dwim
-takes 025). Update domain spine: noun Local, verb apply locals, lifecycle
-table. Amend ADR 003 path sketch. Cross-link ADR 007, 009, 013.
+Draft **ADR 025** (number at write time; next after 024 unless another
+plan lands first). Update domain spine: noun Local, verb install locals,
+lifecycle table. Amend ADR 003 path sketch. Cross-link ADR 007, 009, 013,
+014.
 
 Operator accept → implement plan. Reject/revise stays in this folder.
 
@@ -306,8 +158,7 @@ Operator accept → implement plan. Reject/revise stays in this folder.
 
 - Spawn `host-local-staging-implement` **or** backlog defer in owner todo.
 - Do not add cobra commands in this plan.
-- How-to stub only after the command ships (or a stub that does not claim
-  a shipped verb).
+- How-to stub only after the command ships.
 
 ---
 
@@ -323,4 +174,4 @@ Operator accept → implement plan. Reject/revise stays in this folder.
 ## Immediate next step
 
 Phase 0: operator lock or flip the proposed bundle in
-[decisions.md](./decisions.md) (include Q12 LFS skip-smudge).
+[decisions.md](./decisions.md). Design text is in [design.md](./design.md).
