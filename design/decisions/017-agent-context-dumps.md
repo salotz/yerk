@@ -24,14 +24,14 @@ yerk context dir [path]      # directory → project/replica context
 - Shared `--output json` (same flag as get/lookup). Human text is default.
 - No TTY auto-json required.
 
-### Payloads (`internal/api`, `apiVersion: yerk/v1`)
+### Payloads (`internal/api`, `apiVersion: yerk/v1alpha1`)
 
 | Kind | Role |
 | --- | --- |
 | `ToolContext` | Vocabulary, command map, XDG/env pointers, how-to hints |
-| `DirContext` | Lookup of path + project/replica info + short placement + optional status overall |
+| `DirContext` | Lookup of path + ProjectInfo/ReplicaInfo (+ live replica names) |
 
-**JSON key stability (v0):** best-effort under `apiVersion: yerk/v1`. Casual
+**JSON key stability (v0):** best-effort under `apiVersion: yerk/v1alpha1`. Casual
 renames are forbidden; breaking changes bump `apiVersion` or release notes
 (no iron-clad pre-1.0 guarantee).
 
@@ -46,8 +46,9 @@ context dir
   → abs path
   → project.LookupPath (universal: prefer replica)
   → ProjectInfo | ReplicaInfo (already on lookup)
-  → ConfigResolve for the matched project (compact: effective style + bound + warnings)
-  → ProjectStatus overall + replica names when cheap (presence-oriented; change optional)
+  → live replica names (presence-only)
+  Placement lives on workspace.placement, not copied at the DirContext top level.
+  Change probes are `yerk status`, not this dump.
 ```
 
 CLI `RunE` stays thin: load → build → print.
@@ -69,7 +70,7 @@ CLI `RunE` stays thin: load → build → print.
 
 - Agents can bootstrap with one call.
 - `get` / `lookup` / `config resolve` remain the precise single-purpose tools.
-- Future: optional `--with-change` on dir context (change probes already via `--git`).
+- Change probes stay on `yerk status`; dir context does not take `--git`.
 
 ## Related
 

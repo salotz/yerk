@@ -112,9 +112,8 @@ trail is `ConfigResolve.contributions` only (no `sources` on the snapshot).
 `#ProjectSelector` is CLI/input (short name | bare id | project URI), not a
 path. `#ConfigResolve.target` uses it.
 
-Go `internal/api` still has a flat `change`/`branch` string, optional
-`domain`, replica field `project`, `ProjectOverall`, and
-`apiVersion: yerk/v1`. CUE is ahead.
+Go `internal/api` stamps `apiVersion: yerk/v1alpha1` and matches these
+fragments (hand-written; still not generated from CUE).
 
 ## External and RFC types
 
@@ -140,8 +139,7 @@ Do not re-export unix/git types. Call sites import them:
 `name-tags`. Product `yerk://` URIs stay in domain; generic URL strings are
 `salotz.info/url/core` (schemes in `…/common`). App `#ProductVersion` is a
 string, not RFC 002 `#Version` (untagged builds stamp `0.0.0-dev`).
-Wire `apiVersion` is RFC 039 (`yerk/v1alpha1`); Go `internal/api` still
-stamps `yerk/v1` until that layer is aligned.
+Wire `apiVersion` is RFC 039 (`yerk/v1alpha1`) in both CUE and Go.
 
 Not imported (wrong grammar or out of scope):
 

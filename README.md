@@ -230,7 +230,7 @@ By configuring project names, domains, and replica names you can always
 unambiguously identify a project/replica from e.g. a filesystem path.
 
 `yerk` has an internal API object model that can return structured output for
-agents or tools (`--output json|yaml`, `apiVersion: yerk/v1`).
+agents or tools (`--output json|yaml`, `apiVersion: yerk/v1alpha1`).
 
 #### Path → project / replica
 

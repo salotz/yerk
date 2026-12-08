@@ -969,7 +969,7 @@ remote = "git@example.com:salotz/yerk.git"
 		t.Fatal(err)
 	}
 	s2 := out.String()
-	if !strings.Contains(s2, "effectiveStyle:\tproject-dir") || !strings.Contains(s2, "bound:\ttrue") {
+	if !strings.Contains(s2, "workspace.placement.style:\tproject-dir") || !strings.Contains(s2, "workspace.placement.bound:\ttrue") {
 		t.Fatalf("resolve after update:\n%s", s2)
 	}
 	if !strings.Contains(s2, statePath) {
@@ -1025,7 +1025,7 @@ default_replica = "main"
 	if !strings.Contains(s, "kind:\tConfigResolve") {
 		t.Fatalf("human:\n%s", s)
 	}
-	if !strings.Contains(s, "effectiveStyle:\tproject-dir") {
+	if !strings.Contains(s, "workspace.placement.style:\tproject-dir") {
 		t.Fatalf("want project-dir from dir-local:\n%s", s)
 	}
 	if !strings.Contains(s, "dir-local") || !strings.Contains(s, "host-config") {
@@ -1041,7 +1041,7 @@ default_replica = "main"
 		t.Fatalf("json: %v", err)
 	}
 	js := out.String()
-	if !strings.Contains(js, `"kind": "ConfigResolve"`) || !strings.Contains(js, `"effectiveStyle": "project-dir"`) {
+	if !strings.Contains(js, `"kind": "ConfigResolve"`) || !strings.Contains(js, `"style": "project-dir"`) {
 		t.Fatalf("json:\n%s", js)
 	}
 	if !strings.Contains(js, `"layer": "dir-local"`) {
@@ -1437,7 +1437,7 @@ default_replica = "main"
 		t.Fatalf("context json: %v", err)
 	}
 	js := out.String()
-	if !strings.Contains(js, `"kind": "ToolContext"`) || !strings.Contains(js, `"apiVersion": "yerk/v1"`) {
+	if !strings.Contains(js, `"kind": "ToolContext"`) || !strings.Contains(js, `"apiVersion": "yerk/v1alpha1"`) {
 		t.Fatalf("json:\n%s", js)
 	}
 

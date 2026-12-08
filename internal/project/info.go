@@ -8,7 +8,6 @@ import (
 
 	"github.com/salotz/yerk/internal/api"
 	"github.com/salotz/yerk/internal/config"
-	"github.com/salotz/yerk/internal/id"
 	"github.com/salotz/yerk/internal/placement"
 	"github.com/salotz/yerk/internal/presence"
 	"github.com/salotz/yerk/internal/workspace"
@@ -37,13 +36,13 @@ func (r Resolver) ConfigResolve(p config.Project) (api.ConfigResolve, error) {
 		r.warnf("warning: %s\n", w)
 	}
 	out := api.NewConfigResolve()
-	out.URI = id.ProjectURI(p.Domain, p.Name)
+	out.ProjectRef = api.ProjectRefFrom(p.Domain, p.Name)
 	out.Target = p.ID()
 	out.Anchor = in.Anchor
-	out.WorkspacePath = ws
-	out.EffectiveStyle = rep.Effective.Style
-	out.Bound = rep.Effective.Bound
-	out.Warnings = append([]string(nil), rep.Effective.Warnings...)
+	out.Workspace = api.Workspace{
+		Path:      ws,
+		Placement: placementInfo(rep.Effective),
+	}
 	out.Files = append([]string(nil), rep.Files...)
 	out.Contributions = make([]api.ConfigResolveContribution, 0, len(rep.Contributions))
 	for _, c := range rep.Contributions {
@@ -71,15 +70,12 @@ func (r Resolver) ProjectInfo(p config.Project) (api.ProjectInfo, error) {
 		return api.ProjectInfo{}, fmt.Errorf("%s: %w", p.ID(), err)
 	}
 	out := api.NewProjectInfo()
-	out.URI = id.ProjectURI(p.Domain, p.Name)
-	out.Name = p.Name
-	out.Domain = p.Domain
-	out.Remote = p.Remote
-	out.DefaultReplica = p.DefaultReplica
-	out.Tags = append([]string(nil), p.Tags...)
-	out.WorkspacePath = ws
-	out.WorkspacePresence = classifyWorkspaceDir(ws)
-	out.Placement = placementInfo(eff)
+	out.CatalogProject = api.CatalogProjectFromConfig(p)
+	out.Workspace = api.Workspace{
+		Path:      ws,
+		Presence:  classifyWorkspaceDir(ws),
+		Placement: placementInfo(eff),
+	}
 	return out, nil
 }
 
@@ -103,16 +99,17 @@ func (r Resolver) ReplicaInfo(p config.Project, replica string) (api.ReplicaInfo
 		return api.ReplicaInfo{}, fmt.Errorf("%s: %w", p.ID(), err)
 	}
 	out := api.NewReplicaInfo()
-	out.URI = id.ReplicaURI(p.Domain, p.Name, replica)
-	out.Project = p.Name
-	out.Replica = replica
-	out.Domain = p.Domain
+	out.ReplicaRef = api.ReplicaRefFrom(p.Domain, p.Name, replica)
+	out.Checkout = api.Checkout{
+		Path:     path,
+		Presence: api.PresenceFrom(presence.Classify(path)),
+	}
 	out.Remote = p.Remote
 	out.Tags = append([]string(nil), p.Tags...)
-	out.Path = path
-	out.Presence = api.PresenceFrom(presence.Classify(path))
-	out.WorkspacePath = ws
-	out.Placement = placementInfo(eff)
+	out.Workspace = &api.Workspace{
+		Path:      ws,
+		Placement: placementInfo(eff),
+	}
 	return out, nil
 }
 
@@ -120,7 +117,6 @@ func placementInfo(eff placement.Effective) *api.PlacementInfo {
 	return &api.PlacementInfo{
 		Style:    eff.Style,
 		Bound:    eff.Bound,
-		Sources:  append([]string(nil), eff.Sources...),
 		Warnings: append([]string(nil), eff.Warnings...),
 	}
 }

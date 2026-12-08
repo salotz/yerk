@@ -65,7 +65,7 @@ $XDG_STATE_HOME/yerk/projects/<domain>/<project>/state.json
 ```
 
 - Override root: **`YERK__STATE_DIR`** (replaces `$XDG_STATE_HOME/yerk`).
-- Format: JSON (machine-oriented). Schema version via `apiVersion` (`yerk/v1`).
+- Format: JSON (machine-oriented). Schema version via `apiVersion` (`yerk/v1alpha1`).
 - MVP fields: bound `workspaceStyle`, optional timestamps; extend later without
   silent relocation of replicas.
 

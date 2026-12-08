@@ -1,7 +1,14 @@
 package api
 
 // APIVersion is the version string stamped on resources in this package.
-const APIVersion = "yerk/v1"
+// RFC 039 generation 1 alpha (CUE domain/app v1alpha1). No compatibility promise.
+const APIVersion = "yerk/v1alpha1"
+
+// VCS names for discriminated Head / Change objects.
+const (
+	VCSGit   = "git"
+	VCSPijul = "pijul"
+)
 
 // Kind names for TypeMeta-style Kind fields.
 const (
@@ -18,164 +25,156 @@ const (
 	KindEnvVars       = "EnvVars"
 )
 
-// Presence is on-disk presence of an expected path (replica checkout or,
-// for project workspace dirs, existence/usability as laid out later).
+// Presence is on-disk presence of an expected path (replica checkout or
+// workspace directory).
 type Presence string
 
 const (
 	// PresenceMissing: expected path does not exist.
 	PresenceMissing Presence = "missing"
 	// PresencePresent: path exists and is usable for its role (git checkout
-	// for replicas).
+	// for replicas; directory for workspaces).
 	PresencePresent Presence = "present"
 	// PresenceInvalid: path exists but is not usable for its role.
 	PresenceInvalid Presence = "invalid"
 )
 
-// Project is a catalog registry resource: identity and VCS metadata.
+// ProjectRef is canonical project identity. URI is yerk://domain/name.
+type ProjectRef struct {
+	URI    string `json:"uri"`
+	Domain string `json:"domain"`
+	Name   string `json:"name"`
+}
+
+// ReplicaRef is canonical replica identity. URI is yerk://domain/name/replica.
+// Catalog project name is Name (not a "project" field).
+type ReplicaRef struct {
+	URI     string `json:"uri"`
+	Domain  string `json:"domain"`
+	Name    string `json:"name"`
+	Replica string `json:"replica"`
+}
+
+// CatalogProject is a catalog row without a wire envelope: identity + VCS metadata.
 // Host workspace paths live in tool config [[projects]] (ADR 014), not here.
-type Project struct {
-	// APIVersion is the resource API version (yerk/v1).
-	APIVersion string `json:"apiVersion"`
-	// Kind is always KindProject.
-	Kind string `json:"kind"`
-	// URI is the canonical project identifier (yerk://domain/name). ADR 012.
-	URI string `json:"uri,omitempty"`
-	// Name is the catalog project name (short; full id is domain/name).
-	Name string `json:"name"`
-	// Domain is the required logical namespace for ids/URIs (ADR 012).
-	Domain string `json:"domain,omitempty"`
+type CatalogProject struct {
+	ProjectRef
 	// Remote is the primary git remote URI (or path).
 	Remote string `json:"remote,omitempty"`
-	// DefaultReplica overrides remote HEAD when set (main replica).
+	// DefaultReplica overrides remote HEAD when set (main replica name).
 	DefaultReplica string `json:"defaultReplica,omitempty"`
 	// Tags are bulk-select labels (members of Catalog.Tags).
 	Tags []string `json:"tags,omitempty"`
 }
 
+// Project is a catalog registry resource: identity and VCS metadata.
+type Project struct {
+	APIVersion string `json:"apiVersion"`
+	Kind       string `json:"kind"`
+	CatalogProject
+}
+
 // Catalog is the host registry: closed tag vocabulary plus projects.
 type Catalog struct {
-	// APIVersion is the resource API version (yerk/v1).
-	APIVersion string `json:"apiVersion"`
-	// Kind is always KindCatalog.
-	Kind string `json:"kind"`
-	// Tags is the closed vocabulary of allowed project tags.
-	Tags []string `json:"tags,omitempty"`
-	// Projects is the registered project list.
-	Projects []Project `json:"projects"`
+	APIVersion string    `json:"apiVersion"`
+	Kind       string    `json:"kind"`
+	Tags       []string  `json:"tags,omitempty"`
+	Projects   []Project `json:"projects"`
+}
+
+// PlacementInfo is the effective placement snapshot (ADR 013/015).
+// Why this style won is ConfigResolve.Contributions, not a sources list here.
+type PlacementInfo struct {
+	Style    string   `json:"style"`
+	Bound    bool     `json:"bound"`
+	Warnings []string `json:"warnings,omitempty"`
+}
+
+// Workspace is the project workspace directory on this host (not a git checkout).
+type Workspace struct {
+	Path      string         `json:"path"`
+	Presence  Presence       `json:"presence,omitempty"`
+	Placement *PlacementInfo `json:"placement,omitempty"`
+}
+
+// Checkout is a replica path plus presence.
+type Checkout struct {
+	Path     string   `json:"path"`
+	Presence Presence `json:"presence"`
+}
+
+// Head is an observed VCS pointer (not replica identity). Runtime is git
+// (ADR 020); Channel is the pijul schema arm only.
+type Head struct {
+	VCS     string `json:"vcs"`
+	Branch  string `json:"branch,omitempty"`
+	Channel string `json:"channel,omitempty"`
+}
+
+// Change is a git probe of a present checkout (not a display string).
+// Omit on ReplicaObservation when not probed. clean is derived:
+// !Dirty && !Untracked && Error == "".
+type Change struct {
+	VCS         string `json:"vcs"`
+	Dirty       bool   `json:"dirty"`
+	Untracked   bool   `json:"untracked"`
+	Ahead       *int   `json:"ahead,omitempty"`
+	Behind      *int   `json:"behind,omitempty"`
+	NoUpstream  bool   `json:"noUpstream,omitempty"`
+	SyncUnknown bool   `json:"syncUnknown,omitempty"`
+	Error       string `json:"error,omitempty"`
+}
+
+// Replica is one checkout on this host (no git probe).
+type Replica struct {
+	ReplicaRef
+	Checkout
+	Remote string   `json:"remote,omitempty"`
+	Tags   []string `json:"tags,omitempty"`
+}
+
+// ReplicaObservation is a git probe of a present checkout (status only).
+type ReplicaObservation struct {
+	Change *Change `json:"change,omitempty"`
+	Head   *Head   `json:"head,omitempty"`
+}
+
+// ObservedReplica is Replica plus observation. Status rows; not get/lookup.
+// Fields are flattened (do not embed type Replica: that name shadows ReplicaRef.Replica).
+type ObservedReplica struct {
+	ReplicaRef
+	Checkout
+	Remote string   `json:"remote,omitempty"`
+	Tags   []string `json:"tags,omitempty"`
+	ReplicaObservation
 }
 
 // ReplicaStatus is observed state for one replica checkout on this host.
 type ReplicaStatus struct {
-	// APIVersion is the resource API version (yerk/v1).
 	APIVersion string `json:"apiVersion"`
-	// Kind is always KindReplicaStatus.
-	Kind string `json:"kind"`
-	// URI is the canonical replica identifier (yerk://domain/project/replica).
-	URI string `json:"uri,omitempty"`
-	// Project is the catalog project name.
-	Project string `json:"project"`
-	// Replica is the replica distinguisher (often default branch short name).
-	Replica string `json:"replica"`
-	// Domain is the project domain namespace (ADR 012).
-	Domain string `json:"domain,omitempty"`
-	// Path is the absolute on-disk checkout path.
-	Path string `json:"path"`
-	// Presence is missing | present | invalid for Path.
-	Presence Presence `json:"presence"`
-	// Change is space-separated change flags, "-" when not probed, or "error".
-	Change string `json:"change,omitempty"`
-	// Branch is the checked-out branch short name when known; "-" if N/A.
-	Branch string `json:"branch,omitempty"`
-	// Tags echoes catalog tags for filtering/display.
-	Tags []string `json:"tags,omitempty"`
-	// Remote echoes the catalog remote URI.
-	Remote string `json:"remote,omitempty"`
-}
-
-// ReplicaSummary is a compact default-replica snapshot embedded on ProjectStatus.
-type ReplicaSummary struct {
-	// Name is the replica distinguisher.
-	Name string `json:"name"`
-	// Path is the absolute checkout path.
-	Path string `json:"path"`
-	// Presence is missing | present | invalid.
-	Presence Presence `json:"presence"`
-	// Change is space-separated flags or "-" / empty when not probed.
-	Change string `json:"change,omitempty"`
-	// Branch is the checked-out branch when known.
-	Branch string `json:"branch,omitempty"`
-}
-
-// PlacementInfo is effective placement snapshot embedded on get/lookup (ADR 013/015).
-type PlacementInfo struct {
-	// Style is the effective workspace style name.
-	Style string `json:"style"`
-	// Bound is true when host project state supplied the winning style.
-	Bound bool `json:"bound"`
-	// Sources lists contributing layer labels (best-effort debug).
-	Sources []string `json:"sources,omitempty"`
-	// Warnings are ambient drift messages when bound state wins.
-	Warnings []string `json:"warnings,omitempty"`
+	Kind       string `json:"kind"`
+	ObservedReplica
 }
 
 // ProjectInfo is a single-project read model for get/lookup (ADR 015).
-// Richer than bare Project: host paths, presence, and effective placement.
 type ProjectInfo struct {
-	// APIVersion is the resource API version (yerk/v1).
 	APIVersion string `json:"apiVersion"`
-	// Kind is always KindProjectInfo.
-	Kind string `json:"kind"`
-	// URI is the canonical project identifier (yerk://domain/name).
-	URI string `json:"uri,omitempty"`
-	// Name is the catalog project name.
-	Name string `json:"name"`
-	// Domain is the project domain namespace (ADR 012).
-	Domain string `json:"domain,omitempty"`
-	// Remote is the primary git remote URI (or path).
-	Remote string `json:"remote,omitempty"`
-	// DefaultReplica is the catalog main-replica override when set.
-	DefaultReplica string `json:"defaultReplica,omitempty"`
-	// Tags echoes catalog tags.
-	Tags []string `json:"tags,omitempty"`
-	// WorkspacePath is the absolute project workspace directory.
-	WorkspacePath string `json:"workspacePath"`
-	// WorkspacePresence is presence of the workspace directory.
-	WorkspacePresence Presence `json:"workspacePresence,omitempty"`
-	// Placement is effective style / binding for this project on this host.
-	Placement *PlacementInfo `json:"placement,omitempty"`
-	// MatchedPath is the absolute path that triggered lookup (lookup only).
-	MatchedPath string `json:"matchedPath,omitempty"`
+	Kind       string `json:"kind"`
+	CatalogProject
+	Workspace   Workspace `json:"workspace"`
+	MatchedPath string    `json:"matchedPath,omitempty"`
 }
 
-// ReplicaInfo is a single-replica read model for get/lookup (ADR 015).
+// ReplicaInfo is a single-replica read model for get/lookup (ADR 015). Cheap: no change/head.
 type ReplicaInfo struct {
-	// APIVersion is the resource API version (yerk/v1).
 	APIVersion string `json:"apiVersion"`
-	// Kind is always KindReplicaInfo.
-	Kind string `json:"kind"`
-	// URI is the canonical replica identifier (yerk://domain/project/replica).
-	URI string `json:"uri,omitempty"`
-	// Project is the catalog project name.
-	Project string `json:"project"`
-	// Replica is the replica distinguisher.
-	Replica string `json:"replica"`
-	// Domain is the project domain namespace (ADR 012).
-	Domain string `json:"domain,omitempty"`
-	// Remote echoes the catalog remote URI.
-	Remote string `json:"remote,omitempty"`
-	// Tags echoes catalog tags.
-	Tags []string `json:"tags,omitempty"`
-	// Path is the absolute on-disk checkout path.
-	Path string `json:"path"`
-	// Presence is missing | present | invalid for Path.
-	Presence Presence `json:"presence"`
-	// WorkspacePath is the owning project workspace directory.
-	WorkspacePath string `json:"workspacePath,omitempty"`
-	// Placement is effective style / binding for the project on this host.
-	Placement *PlacementInfo `json:"placement,omitempty"`
-	// MatchedPath is the absolute path that triggered lookup (lookup only).
-	MatchedPath string `json:"matchedPath,omitempty"`
+	Kind       string `json:"kind"`
+	ReplicaRef
+	Checkout
+	Remote      string     `json:"remote,omitempty"`
+	Tags        []string   `json:"tags,omitempty"`
+	Workspace   *Workspace `json:"workspace,omitempty"`
+	MatchedPath string     `json:"matchedPath,omitempty"`
 }
 
 // StyleSpec is workspace style name plus optional path parameters (ADR 018).
@@ -189,24 +188,17 @@ type StyleSpec struct {
 // ToolConfig is the host/tool config dump for `config show` (ADR 019).
 // Distinct from ConfigResolve (per-project placement stack).
 type ToolConfig struct {
-	// APIVersion is the resource API version (yerk/v1).
-	APIVersion string `json:"apiVersion"`
-	// Kind is always KindToolConfig.
-	Kind string `json:"kind"`
-	// File is the resolved config.toml path.
-	File string `json:"file,omitempty"`
-	// Workspace is the host-default placement knobs.
-	Workspace ToolConfigWorkspace `json:"workspace"`
-	// Domains is the optional domain-name → root map (stable name order).
-	Domains []ToolConfigDomain `json:"domains,omitempty"`
-	// Projects is optional host-local placement rows (stable id order).
-	Projects []ToolConfigProject `json:"projects,omitempty"`
-	// StateDir is the resolved host state directory when known.
-	StateDir string `json:"stateDir,omitempty"`
+	APIVersion        string                 `json:"apiVersion"`
+	Kind              string                 `json:"kind"`
+	File              string                 `json:"file,omitempty"`
+	WorkspaceDefaults *HostWorkspaceDefaults `json:"workspaceDefaults,omitempty"`
+	Domains           []ToolConfigDomain     `json:"domains,omitempty"`
+	Projects          []HostProjectBinding   `json:"projects,omitempty"`
+	StateDir          string                 `json:"stateDir,omitempty"`
 }
 
-// ToolConfigWorkspace holds ambient workspace knobs from config.toml.
-type ToolConfigWorkspace struct {
+// HostWorkspaceDefaults is the dump of config.toml [workspace] (style only).
+type HostWorkspaceDefaults struct {
 	Style string `json:"style,omitempty"`
 }
 
@@ -217,11 +209,9 @@ type ToolConfigDomain struct {
 	PathExpanded string `json:"pathExpanded,omitempty"`
 }
 
-// ToolConfigProject is one host [[projects]] row (paths, not catalog identity).
-type ToolConfigProject struct {
-	Name           string     `json:"name"`
-	Domain         string     `json:"domain,omitempty"`
-	URI            string     `json:"uri,omitempty"`
+// HostProjectBinding is one host [[projects]] row (paths, not catalog identity).
+type HostProjectBinding struct {
+	ProjectRef
 	Path           string     `json:"path,omitempty"`
 	PathExpanded   string     `json:"pathExpanded,omitempty"`
 	WorkspaceStyle string     `json:"workspaceStyle,omitempty"`
@@ -230,12 +220,9 @@ type ToolConfigProject struct {
 
 // EnvVars is the live process environment dump for `yerk envvars` (ADR 005/019).
 type EnvVars struct {
-	// APIVersion is the resource API version (yerk/v1).
-	APIVersion string `json:"apiVersion"`
-	// Kind is always KindEnvVars.
-	Kind string `json:"kind"`
-	// Vars is registry names plus extra YERK__ keys present in the process.
-	Vars []EnvVarValue `json:"vars"`
+	APIVersion string        `json:"apiVersion"`
+	Kind       string        `json:"kind"`
+	Vars       []EnvVarValue `json:"vars"`
 }
 
 // EnvVarValue is one live environment entry.
@@ -246,7 +233,7 @@ type EnvVarValue struct {
 	Extra bool   `json:"extra,omitempty"`
 }
 
-// ConfigResolveContribution is one layer in a config resolve dump (ADR 015 follow-on / Phase 4).
+// ConfigResolveContribution is one layer in a config resolve dump.
 type ConfigResolveContribution struct {
 	Order   int    `json:"order"`
 	Layer   string `json:"layer"`
@@ -258,66 +245,29 @@ type ConfigResolveContribution struct {
 }
 
 // ConfigResolve is the target-scoped placement contribution report (config resolve).
+// Resulting path/style/bound live on Workspace; Contributions are the why.
 type ConfigResolve struct {
-	// APIVersion is the resource API version (yerk/v1).
 	APIVersion string `json:"apiVersion"`
-	// Kind is always KindConfigResolve.
-	Kind string `json:"kind"`
-	// URI is the canonical project URI when the target is a project.
-	URI string `json:"uri,omitempty"`
-	// Target is the bare project id or path argument as resolved.
-	Target string `json:"target,omitempty"`
-	// Anchor is the dir-local walk start path.
-	Anchor string `json:"anchor,omitempty"`
-	// WorkspacePath is the resolved project workspace when known.
-	WorkspacePath string `json:"workspacePath,omitempty"`
-	// EffectiveStyle is the winning workspace style.
-	EffectiveStyle string `json:"effectiveStyle"`
-	// Bound is true when host project state supplied the winning style.
-	Bound bool `json:"bound"`
-	// Warnings are ambient drift messages.
-	Warnings []string `json:"warnings,omitempty"`
-	// Files are file paths considered (ordered, unique).
-	Files []string `json:"files,omitempty"`
-	// Contributions is the ordered layer stack.
+	Kind       string `json:"kind"`
+	ProjectRef
+	Target        string                      `json:"target,omitempty"`
+	Anchor        string                      `json:"anchor,omitempty"`
+	Workspace     Workspace                   `json:"workspace"`
+	Files         []string                    `json:"files,omitempty"`
 	Contributions []ConfigResolveContribution `json:"contributions"`
-}
-
-// ProjectOverall is a rollup of replica presence/change for one project.
-// Emphasizes divergence: clean only when every present replica is clean and
-// none are missing/invalid relative to the collected set.
-type ProjectOverall struct {
-	// Presence summarizes replica roots: all-present | partial | missing | invalid | none.
-	Presence string `json:"presence"`
-	// Change is a bag of flags across present replicas (or "-" when not probed).
-	// Prefers surfacing dirty/untracked/ahead/behind/error over a lone clean.
-	Change string `json:"change,omitempty"`
-	// ReplicaCount is how many replica rows were collected.
-	ReplicaCount int `json:"replicaCount"`
-	// PresentCount is how many of those are presence=present.
-	PresentCount int `json:"presentCount"`
 }
 
 // ToolContext is a tool-wide agent dump (ADR 017): vocabulary, commands, host paths.
 type ToolContext struct {
-	// APIVersion is the resource API version (yerk/v1).
-	APIVersion string `json:"apiVersion"`
-	// Kind is always KindToolContext.
-	Kind string `json:"kind"`
-	// Version is the yerk version identity string.
-	Version string `json:"version,omitempty"`
-	// Vocabulary is short PRJX/yerk noun definitions.
-	Vocabulary []ContextTerm `json:"vocabulary,omitempty"`
-	// Commands maps primary verbs to one-line roles.
-	Commands []ContextCommand `json:"commands,omitempty"`
-	// Paths are resolved host directories/files for this process.
-	Paths ToolContextPaths `json:"paths"`
-	// EnvPrimary lists primary YERK__ knobs (names only; live values via envvars).
-	EnvPrimary []string `json:"envPrimary,omitempty"`
-	// HowTo are short task pointers (not full docs).
-	HowTo []string `json:"howTo,omitempty"`
-	// Notes are stability / usage caveats for agents.
-	Notes []string `json:"notes,omitempty"`
+	APIVersion string           `json:"apiVersion"`
+	Kind       string           `json:"kind"`
+	Version    string           `json:"version,omitempty"`
+	Vocabulary []ContextTerm    `json:"vocabulary,omitempty"`
+	Commands   []ContextCommand `json:"commands,omitempty"`
+	Paths      ToolContextPaths `json:"paths"`
+	EnvPrimary []string         `json:"envPrimary,omitempty"`
+	HowTo      []string         `json:"howTo,omitempty"`
+	Notes      []string         `json:"notes,omitempty"`
 }
 
 // ContextTerm is one vocabulary entry.
@@ -340,63 +290,25 @@ type ToolContextPaths struct {
 	StateDir    string `json:"stateDir,omitempty"`
 }
 
-// DirContext is a directory-scoped agent dump (ADR 017): lookup + placement + short status.
+// DirContext is a directory-scoped agent dump (ADR 017): lookup embeddings.
+// Style/bound/warnings live on project.workspace.placement / replica.workspace.placement.
 type DirContext struct {
-	// APIVersion is the resource API version (yerk/v1).
-	APIVersion string `json:"apiVersion"`
-	// Kind is always KindDirContext.
-	Kind string `json:"kind"`
-	// Path is the absolute path that was resolved (cwd or argument).
-	Path string `json:"path"`
-	// Matched is "project" or "replica" when under a catalog workspace.
-	Matched string `json:"matched,omitempty"`
-	// Project is set when the path matched a project (and always when replica matched).
-	Project *ProjectInfo `json:"project,omitempty"`
-	// Replica is set when the path matched under a replica root.
-	Replica *ReplicaInfo `json:"replica,omitempty"`
-	// Placement is a compact effective placement snapshot.
-	Placement *PlacementInfo `json:"placement,omitempty"`
-	// EffectiveStyle is the winning workspace style (duplicate of placement.style for scanners).
-	EffectiveStyle string `json:"effectiveStyle,omitempty"`
-	// Bound is true when host project state supplied the winning style.
-	Bound bool `json:"bound,omitempty"`
-	// Warnings are placement ambient-drift messages.
-	Warnings []string `json:"warnings,omitempty"`
-	// StatusOverall is the project-level presence/change rollup when collected.
-	StatusOverall *ProjectOverall `json:"statusOverall,omitempty"`
-	// LiveReplicas lists distinguisher names discovered on disk (when collected).
-	LiveReplicas []string `json:"liveReplicas,omitempty"`
-	// Notes are short operator/agent hints for this dump.
-	Notes []string `json:"notes,omitempty"`
+	APIVersion   string       `json:"apiVersion"`
+	Kind         string       `json:"kind"`
+	Path         string       `json:"path"`
+	Matched      string       `json:"matched,omitempty"`
+	Project      *ProjectInfo `json:"project,omitempty"`
+	Replica      *ReplicaInfo `json:"replica,omitempty"`
+	LiveReplicas []string     `json:"liveReplicas,omitempty"`
+	Notes        []string     `json:"notes,omitempty"`
 }
 
-// ProjectStatus is a project-scoped status view (workspace + replicas + overall).
-// Multi-project list UX emphasizes WorkspacePath and Overall; single-project
-// detail also lists Replicas. ReplicaStatus remains the one-replica resource.
+// ProjectStatus is a project-scoped status view (catalog + workspace + replica observations).
+// Presence/change rollups are printer-only (not fields).
 type ProjectStatus struct {
-	// APIVersion is the resource API version (yerk/v1).
 	APIVersion string `json:"apiVersion"`
-	// Kind is always KindProjectStatus.
-	Kind string `json:"kind"`
-	// URI is the canonical project identifier (yerk://domain/name).
-	URI string `json:"uri,omitempty"`
-	// Name is the catalog project name.
-	Name string `json:"name"`
-	// Domain is the project domain namespace (ADR 012).
-	Domain string `json:"domain,omitempty"`
-	// WorkspacePath is the absolute project workspace directory (owns replicas).
-	WorkspacePath string `json:"workspacePath"`
-	// WorkspacePresence is optional presence of the workspace directory itself
-	// (not a git checkout classifier). Empty when not evaluated.
-	WorkspacePresence Presence `json:"workspacePresence,omitempty"`
-	// DefaultReplica summarizes the default/main replica (always included when known).
-	DefaultReplica *ReplicaSummary `json:"defaultReplica,omitempty"`
-	// Replicas lists live on-disk replicas plus default when missing (probed).
-	Replicas []ReplicaStatus `json:"replicas,omitempty"`
-	// Overall rolls up presence/change across Replicas.
-	Overall *ProjectOverall `json:"overall,omitempty"`
-	// Tags echoes catalog tags.
-	Tags []string `json:"tags,omitempty"`
-	// Remote echoes the catalog remote URI.
-	Remote string `json:"remote,omitempty"`
+	Kind       string `json:"kind"`
+	CatalogProject
+	Workspace Workspace         `json:"workspace"`
+	Replicas  []ObservedReplica `json:"replicas,omitempty"`
 }

@@ -27,7 +27,7 @@ func TestProjectFromConfig(t *testing.T) {
 		t.Fatalf("uri: %q", p.URI)
 	}
 	if p.DefaultReplica != "main" || p.Remote == "" {
-		t.Fatalf("placement: %+v", p)
+		t.Fatalf("catalog fields: %+v", p)
 	}
 	if len(p.Tags) != 1 || p.Tags[0] != "devel" {
 		t.Fatalf("tags: %+v", p.Tags)
@@ -83,8 +83,8 @@ func TestToolConfigFromConfig(t *testing.T) {
 	if c.File != "/tmp/config.toml" || c.StateDir != "/tmp/state" {
 		t.Fatalf("paths: %+v", c)
 	}
-	if c.Workspace.Style != "workspace-dir" {
-		t.Fatalf("workspace: %+v", c.Workspace)
+	if c.WorkspaceDefaults == nil || c.WorkspaceDefaults.Style != "workspace-dir" {
+		t.Fatalf("workspaceDefaults: %+v", c.WorkspaceDefaults)
 	}
 	if len(c.Domains) != 2 || c.Domains[0].Name != "personal" || c.Domains[1].Name != "work" {
 		t.Fatalf("domains order: %+v", c.Domains)
@@ -127,23 +127,5 @@ func TestPresenceFrom(t *testing.T) {
 		if got := api.PresenceFrom(tc.in); got != tc.want {
 			t.Fatalf("%s: got %q want %q", tc.in, got, tc.want)
 		}
-	}
-}
-
-func TestReplicaStatusSummary(t *testing.T) {
-	t.Parallel()
-	r := api.NewReplicaStatus()
-	r.Project = "yerk"
-	r.Replica = "main"
-	r.Path = "/tmp/yerk/main"
-	r.Presence = api.PresencePresent
-	r.Change = "clean"
-	r.Branch = "main"
-	s := r.Summary()
-	if s.Name != "main" || s.Path != r.Path || s.Presence != api.PresencePresent {
-		t.Fatalf("summary: %+v", s)
-	}
-	if s.Change != "clean" || s.Branch != "main" {
-		t.Fatalf("summary probe: %+v", s)
 	}
 }

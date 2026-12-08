@@ -400,7 +400,7 @@ Id forms: short unique name, domain/name, or yerk://… (ADR 012). A project id
 never auto-expands to the main replica.
 
 Default output is human key/value text. Pass --output json|yaml for a single
-api resource (apiVersion yerk/v1); --output table keeps human layout.
+api resource (apiVersion yerk/v1alpha1); --output table keeps human layout.
 
 See also: yerk project get, yerk replica get, yerk lookup.`, "get"),
 		Args: cobra.ExactArgs(1),
@@ -825,15 +825,7 @@ func printProjectInfo(w io.Writer, info api.ProjectInfo, output string) error {
 	fmt.Fprintf(w, "remote:\t%s\n", dash(info.Remote))
 	fmt.Fprintf(w, "defaultReplica:\t%s\n", dash(info.DefaultReplica))
 	fmt.Fprintf(w, "tags:\t%s\n", dash(strings.Join(info.Tags, ",")))
-	fmt.Fprintf(w, "workspacePath:\t%s\n", info.WorkspacePath)
-	fmt.Fprintf(w, "workspacePresence:\t%s\n", dash(string(info.WorkspacePresence)))
-	if info.Placement != nil {
-		fmt.Fprintf(w, "placement.style:\t%s\n", dash(info.Placement.Style))
-		fmt.Fprintf(w, "placement.bound:\t%t\n", info.Placement.Bound)
-		if len(info.Placement.Warnings) > 0 {
-			fmt.Fprintf(w, "placement.warnings:\t%s\n", strings.Join(info.Placement.Warnings, "; "))
-		}
-	}
+	printWorkspaceKV(w, "workspace", info.Workspace)
 	if info.MatchedPath != "" {
 		fmt.Fprintf(w, "matchedPath:\t%s\n", info.MatchedPath)
 	}
@@ -846,20 +838,15 @@ func printReplicaInfo(w io.Writer, info api.ReplicaInfo, output string) error {
 	}
 	fmt.Fprintf(w, "kind:\t%s\n", info.Kind)
 	fmt.Fprintf(w, "uri:\t%s\n", dash(info.URI))
-	fmt.Fprintf(w, "project:\t%s\n", info.Project)
+	fmt.Fprintf(w, "name:\t%s\n", info.Name)
 	fmt.Fprintf(w, "replica:\t%s\n", info.Replica)
 	fmt.Fprintf(w, "domain:\t%s\n", dash(info.Domain))
 	fmt.Fprintf(w, "remote:\t%s\n", dash(info.Remote))
 	fmt.Fprintf(w, "tags:\t%s\n", dash(strings.Join(info.Tags, ",")))
 	fmt.Fprintf(w, "path:\t%s\n", info.Path)
 	fmt.Fprintf(w, "presence:\t%s\n", dash(string(info.Presence)))
-	fmt.Fprintf(w, "workspacePath:\t%s\n", dash(info.WorkspacePath))
-	if info.Placement != nil {
-		fmt.Fprintf(w, "placement.style:\t%s\n", dash(info.Placement.Style))
-		fmt.Fprintf(w, "placement.bound:\t%t\n", info.Placement.Bound)
-		if len(info.Placement.Warnings) > 0 {
-			fmt.Fprintf(w, "placement.warnings:\t%s\n", strings.Join(info.Placement.Warnings, "; "))
-		}
+	if info.Workspace != nil {
+		printWorkspaceKV(w, "workspace", *info.Workspace)
 	}
 	if info.MatchedPath != "" {
 		fmt.Fprintf(w, "matchedPath:\t%s\n", info.MatchedPath)
@@ -1320,7 +1307,7 @@ func newConfigShowCmd(streams IO) *cobra.Command {
 		Long: withEnv(`Load config.toml (and env overlays) and print a short summary.
 
 Default output is human key/value text. Pass --output json|yaml for a single
-api resource (ToolConfig, apiVersion yerk/v1); --output table keeps human layout.
+api resource (ToolConfig, apiVersion yerk/v1alpha1); --output table keeps human layout.
 
 Host-global only. Per-project placement stack: yerk config resolve <project-id>.`, "config show"),
 		Args: cobra.NoArgs,
@@ -1424,10 +1411,10 @@ func newContextCmd(streams IO) *cobra.Command {
   yerk context dir [path]      → where is this path? (cwd default)
 
 Human text by default; --output json|yaml for a single api resource
-(ToolContext or DirContext, apiVersion yerk/v1); --output table keeps human text.
+(ToolContext or DirContext, apiVersion yerk/v1alpha1); --output table keeps human text.
 
 Composes get/lookup + config resolve + short status — does not scrape markdown.
-JSON keys are best-effort stable under yerk/v1 (avoid casual renames).
+JSON keys are best-effort stable under yerk/v1alpha1 (avoid casual renames).
 
 See docs/how-to/agent-context.md.`, "context"),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -1546,25 +1533,14 @@ func printDirContext(w io.Writer, dc api.DirContext, output string) error {
 		fmt.Fprintf(w, "project.uri:\t%s\n", dash(dc.Project.URI))
 		fmt.Fprintf(w, "project.name:\t%s\n", dc.Project.Name)
 		fmt.Fprintf(w, "project.domain:\t%s\n", dash(dc.Project.Domain))
-		fmt.Fprintf(w, "project.workspacePath:\t%s\n", dash(dc.Project.WorkspacePath))
-		fmt.Fprintf(w, "project.workspacePresence:\t%s\n", dash(string(dc.Project.WorkspacePresence)))
+		printWorkspaceKV(w, "project.workspace", dc.Project.Workspace)
 	}
 	if dc.Replica != nil {
 		fmt.Fprintf(w, "replica.uri:\t%s\n", dash(dc.Replica.URI))
-		fmt.Fprintf(w, "replica.name:\t%s\n", dc.Replica.Replica)
+		fmt.Fprintf(w, "replica.name:\t%s\n", dc.Replica.Name)
+		fmt.Fprintf(w, "replica.replica:\t%s\n", dc.Replica.Replica)
 		fmt.Fprintf(w, "replica.path:\t%s\n", dash(dc.Replica.Path))
 		fmt.Fprintf(w, "replica.presence:\t%s\n", dash(string(dc.Replica.Presence)))
-	}
-	fmt.Fprintf(w, "effectiveStyle:\t%s\n", dash(dc.EffectiveStyle))
-	fmt.Fprintf(w, "bound:\t%t\n", dc.Bound)
-	if len(dc.Warnings) > 0 {
-		fmt.Fprintf(w, "warnings:\t%s\n", strings.Join(dc.Warnings, "; "))
-	}
-	if dc.StatusOverall != nil {
-		fmt.Fprintf(w, "statusOverall.presence:\t%s\n", dash(dc.StatusOverall.Presence))
-		fmt.Fprintf(w, "statusOverall.change:\t%s\n", dash(dc.StatusOverall.Change))
-		fmt.Fprintf(w, "statusOverall.replicaCount:\t%d\n", dc.StatusOverall.ReplicaCount)
-		fmt.Fprintf(w, "statusOverall.presentCount:\t%d\n", dc.StatusOverall.PresentCount)
 	}
 	if len(dc.LiveReplicas) > 0 {
 		fmt.Fprintf(w, "liveReplicas:\t%s\n", strings.Join(dc.LiveReplicas, ", "))
@@ -1630,13 +1606,8 @@ func printConfigResolve(w io.Writer, rep api.ConfigResolve, output string) error
 	fmt.Fprintf(w, "kind:\t%s\n", rep.Kind)
 	fmt.Fprintf(w, "uri:\t%s\n", dash(rep.URI))
 	fmt.Fprintf(w, "target:\t%s\n", dash(rep.Target))
-	fmt.Fprintf(w, "workspacePath:\t%s\n", dash(rep.WorkspacePath))
 	fmt.Fprintf(w, "anchor:\t%s\n", dash(rep.Anchor))
-	fmt.Fprintf(w, "effectiveStyle:\t%s\n", rep.EffectiveStyle)
-	fmt.Fprintf(w, "bound:\t%t\n", rep.Bound)
-	if len(rep.Warnings) > 0 {
-		fmt.Fprintf(w, "warnings:\t%s\n", strings.Join(rep.Warnings, "; "))
-	}
+	printWorkspaceKV(w, "workspace", rep.Workspace)
 	fmt.Fprintln(w, "files:")
 	if len(rep.Files) == 0 {
 		fmt.Fprintln(w, "  (none)")
@@ -1707,7 +1678,7 @@ Workspace paths are host-local (config.toml [domains] and/or [[projects]]; ADR 0
 Project tags must be members of the top-level catalog tags list (ADR 010).
 
 Default output is a human table. Pass --output json|yaml for a single api
-resource (Catalog, apiVersion yerk/v1); --output table keeps the human layout.`, "catalog show"),
+resource (Catalog, apiVersion yerk/v1alpha1); --output table keeps the human layout.`, "catalog show"),
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if err := validateOutputFlag(output); err != nil {
@@ -1881,22 +1852,22 @@ func printReplicaStatusOutput(w io.Writer, rows []api.ReplicaStatus, withGit boo
 }
 
 // printProjectStatusTable writes the multi-project status table.
-// PATH is the project workspace; PRESENCE/CHANGE are overall rollups.
+// PATH is the project workspace; PRESENCE/CHANGE are printer rollups.
 func printProjectStatusTable(w io.Writer, rows []api.ProjectStatus, withGit bool) error {
 	tw := tabwriter.NewWriter(w, 0, 4, 2, ' ', 0)
 	if withGit {
 		fmt.Fprintf(tw, "NAME\tDOMAIN\tPRESENCE\tCHANGE\tREPLICAS\tPATH\n")
 		for _, row := range rows {
-			pres, change, n := projectOverallCols(row)
+			pres, change, n := projectOverallCols(row, withGit)
 			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%d\t%s\n",
-				row.Name, dash(row.Domain), pres, change, n, row.WorkspacePath)
+				row.Name, dash(row.Domain), pres, change, n, row.Workspace.Path)
 		}
 	} else {
 		fmt.Fprintf(tw, "NAME\tDOMAIN\tPRESENCE\tREPLICAS\tPATH\n")
 		for _, row := range rows {
-			pres, _, n := projectOverallCols(row)
+			pres, _, n := projectOverallCols(row, withGit)
 			fmt.Fprintf(tw, "%s\t%s\t%s\t%d\t%s\n",
-				row.Name, dash(row.Domain), pres, n, row.WorkspacePath)
+				row.Name, dash(row.Domain), pres, n, row.Workspace.Path)
 		}
 	}
 	return tw.Flush()
@@ -1904,67 +1875,198 @@ func printProjectStatusTable(w io.Writer, rows []api.ProjectStatus, withGit bool
 
 // printProjectStatusDetail writes one project summary plus its replica table.
 func printProjectStatusDetail(w io.Writer, row api.ProjectStatus, withGit bool) error {
-	pres, change, n := projectOverallCols(row)
+	pres, change, n := projectOverallCols(row, withGit)
 	fmt.Fprintf(w, "project:\t%s\n", row.Name)
 	if row.Domain != "" {
 		fmt.Fprintf(w, "domain:\t%s\n", row.Domain)
 	}
-	fmt.Fprintf(w, "workspace:\t%s\n", row.WorkspacePath)
-	fmt.Fprintf(w, "workspacePresence:\t%s\n", dash(string(row.WorkspacePresence)))
+	fmt.Fprintf(w, "workspace:\t%s\n", row.Workspace.Path)
+	fmt.Fprintf(w, "workspacePresence:\t%s\n", dash(string(row.Workspace.Presence)))
 	fmt.Fprintf(w, "overallPresence:\t%s\n", pres)
 	if withGit {
 		fmt.Fprintf(w, "overallChange:\t%s\n", change)
 	}
 	fmt.Fprintf(w, "replicas:\t%d\n", n)
-	if row.DefaultReplica != nil {
-		fmt.Fprintf(w, "defaultReplica:\t%s\n", row.DefaultReplica.Name)
-	}
+	fmt.Fprintf(w, "defaultReplica:\t%s\n", dash(row.DefaultReplica))
 	fmt.Fprintln(w)
 	if len(row.Replicas) == 0 {
 		fmt.Fprintln(w, "(no replicas collected)")
 		return nil
 	}
-	return printReplicaStatusTable(w, row.Replicas, withGit)
+	return printObservedReplicaTable(w, row.Replicas, withGit)
 }
 
-func projectOverallCols(row api.ProjectStatus) (presence, change string, replicaCount int) {
-	if row.Overall != nil {
-		presence = row.Overall.Presence
-		change = row.Overall.Change
-		replicaCount = row.Overall.ReplicaCount
-	} else if row.DefaultReplica != nil {
-		// Backward-compatible fallback.
-		presence = string(row.DefaultReplica.Presence)
-		change = row.DefaultReplica.Change
-		replicaCount = 1
+func projectOverallCols(row api.ProjectStatus, withGit bool) (presence, change string, replicaCount int) {
+	replicas := row.Replicas
+	replicaCount = len(replicas)
+	if replicaCount == 0 {
+		return "none", "-", 0
 	}
-	if presence == "" {
-		presence = "-"
+
+	var present, missing, invalid int
+	for _, r := range replicas {
+		switch r.Presence {
+		case api.PresencePresent:
+			present++
+		case api.PresenceInvalid:
+			invalid++
+		default:
+			missing++
+		}
 	}
-	if change == "" {
-		change = "-"
+	switch {
+	case invalid > 0:
+		presence = "invalid"
+	case present == replicaCount:
+		presence = "all-present"
+	case present == 0:
+		presence = "missing"
+	default:
+		presence = "partial"
 	}
-	return presence, change, replicaCount
+
+	if !withGit || present == 0 {
+		return presence, "-", replicaCount
+	}
+
+	tokenSet := make(map[string]struct{})
+	var order []string
+	addTok := func(t string) {
+		t = strings.TrimSpace(t)
+		if t == "" || t == "-" {
+			return
+		}
+		if _, ok := tokenSet[t]; ok {
+			return
+		}
+		tokenSet[t] = struct{}{}
+		order = append(order, t)
+	}
+	allClean := true
+	for _, r := range replicas {
+		if r.Presence != api.PresencePresent {
+			continue
+		}
+		ch := formatChange(r.Change)
+		if ch == "" || ch == "-" {
+			allClean = false
+			continue
+		}
+		parts := strings.Fields(ch)
+		hasClean := false
+		hasProblem := false
+		for _, p := range parts {
+			if p == "clean" {
+				hasClean = true
+				continue
+			}
+			hasProblem = true
+			addTok(p)
+		}
+		if hasProblem || !hasClean {
+			allClean = false
+		}
+	}
+	if len(order) == 0 {
+		if allClean {
+			return presence, "clean", replicaCount
+		}
+		return presence, "-", replicaCount
+	}
+	return presence, strings.Join(order, " "), replicaCount
 }
 
 // printReplicaStatusTable writes a replica-scoped status table.
 func printReplicaStatusTable(w io.Writer, rows []api.ReplicaStatus, withGit bool) error {
+	obs := make([]api.ObservedReplica, len(rows))
+	for i, row := range rows {
+		obs[i] = row.ObservedReplica
+	}
+	return printObservedReplicaTable(w, obs, withGit)
+}
+
+func printObservedReplicaTable(w io.Writer, rows []api.ObservedReplica, withGit bool) error {
 	tw := tabwriter.NewWriter(w, 0, 4, 2, ' ', 0)
 	if withGit {
 		fmt.Fprintf(tw, "PROJECT\tREPLICA\tDOMAIN\tPRESENCE\tCHANGE\tBRANCH\tPATH\n")
 		for _, row := range rows {
 			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
-				row.Project, row.Replica, dash(row.Domain), row.Presence,
-				dash(row.Change), dash(row.Branch), row.Path)
+				row.Name, row.Replica, dash(row.Domain), row.Presence,
+				formatChange(row.Change), formatHead(row.Head), row.Path)
 		}
 	} else {
 		fmt.Fprintf(tw, "PROJECT\tREPLICA\tDOMAIN\tPRESENCE\tPATH\n")
 		for _, row := range rows {
 			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n",
-				row.Project, row.Replica, dash(row.Domain), row.Presence, row.Path)
+				row.Name, row.Replica, dash(row.Domain), row.Presence, row.Path)
 		}
 	}
 	return tw.Flush()
+}
+
+func printWorkspaceKV(w io.Writer, prefix string, ws api.Workspace) {
+	fmt.Fprintf(w, "%s.path:\t%s\n", prefix, dash(ws.Path))
+	if ws.Presence != "" {
+		fmt.Fprintf(w, "%s.presence:\t%s\n", prefix, ws.Presence)
+	}
+	if ws.Placement != nil {
+		fmt.Fprintf(w, "%s.placement.style:\t%s\n", prefix, dash(ws.Placement.Style))
+		fmt.Fprintf(w, "%s.placement.bound:\t%t\n", prefix, ws.Placement.Bound)
+		if len(ws.Placement.Warnings) > 0 {
+			fmt.Fprintf(w, "%s.placement.warnings:\t%s\n", prefix, strings.Join(ws.Placement.Warnings, "; "))
+		}
+	}
+}
+
+func formatChange(ch *api.Change) string {
+	if ch == nil {
+		return "-"
+	}
+	if ch.Error != "" && !ch.Dirty && !ch.Untracked {
+		return "error"
+	}
+	var parts []string
+	if ch.Dirty {
+		parts = append(parts, "dirty")
+	}
+	if ch.Untracked {
+		parts = append(parts, "untracked")
+	}
+	if !ch.Dirty && !ch.Untracked && ch.Error == "" {
+		parts = append(parts, "clean")
+	}
+	if ch.NoUpstream {
+		parts = append(parts, "no-upstream")
+	} else if ch.SyncUnknown {
+		parts = append(parts, "sync-unknown")
+	} else {
+		if ch.Ahead != nil && *ch.Ahead > 0 {
+			parts = append(parts, fmt.Sprintf("ahead:%d", *ch.Ahead))
+		}
+		if ch.Behind != nil && *ch.Behind > 0 {
+			parts = append(parts, fmt.Sprintf("behind:%d", *ch.Behind))
+		}
+	}
+	if ch.Error != "" {
+		parts = append(parts, "error")
+	}
+	if len(parts) == 0 {
+		return "-"
+	}
+	return strings.Join(parts, " ")
+}
+
+func formatHead(h *api.Head) string {
+	if h == nil {
+		return "-"
+	}
+	if h.Branch != "" {
+		return h.Branch
+	}
+	if h.Channel != "" {
+		return h.Channel
+	}
+	return "-"
 }
 
 func dash(s string) string {

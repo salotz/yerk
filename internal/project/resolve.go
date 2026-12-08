@@ -12,7 +12,6 @@ import (
 	"github.com/salotz/yerk/internal/api"
 	"github.com/salotz/yerk/internal/config"
 	"github.com/salotz/yerk/internal/gitcmd"
-	"github.com/salotz/yerk/internal/id"
 	"github.com/salotz/yerk/internal/placement"
 	"github.com/salotz/yerk/internal/presence"
 	"github.com/salotz/yerk/internal/state"
@@ -410,143 +409,23 @@ func (r Resolver) ProjectStatus(ctx context.Context, p config.Project, opts Stat
 	add(defaultName)
 	sort.Strings(names)
 
-	replicas := make([]api.ReplicaStatus, 0, len(names))
+	replicas := make([]api.ObservedReplica, 0, len(names))
 	for _, name := range names {
 		row, err := r.replicaStatus(ctx, p, name, opts)
 		if err != nil {
 			return api.ProjectStatus{}, err
 		}
-		replicas = append(replicas, row)
+		replicas = append(replicas, row.ObservedReplica)
 	}
 
 	out := api.NewProjectStatus()
-	out.URI = id.ProjectURI(p.Domain, p.Name)
-	out.Name = p.Name
-	out.Domain = p.Domain
-	out.WorkspacePath = ws
-	out.WorkspacePresence = classifyWorkspaceDir(ws)
-	out.Tags = append([]string(nil), p.Tags...)
-	out.Remote = p.Remote
+	out.CatalogProject = api.CatalogProjectFromConfig(p)
+	out.Workspace = api.Workspace{
+		Path:     ws,
+		Presence: classifyWorkspaceDir(ws),
+	}
 	out.Replicas = replicas
-	overall := rollupProjectOverall(replicas, opts.Git)
-	out.Overall = &overall
-
-	// DefaultReplica summary: prefer the matching row; else synthesize empty.
-	for i := range replicas {
-		if replicas[i].Replica == defaultName {
-			sum := replicas[i].Summary()
-			out.DefaultReplica = &sum
-			break
-		}
-	}
-	if out.DefaultReplica == nil {
-		// Should not happen (default always added), but keep shape stable.
-		rep, err := r.replicaStatus(ctx, p, defaultName, opts)
-		if err == nil {
-			sum := rep.Summary()
-			out.DefaultReplica = &sum
-		}
-	}
 	return out, nil
-}
-
-// rollupProjectOverall merges replica rows into one presence + change bag.
-// Presence prefers invalid > partial/missing mix > all present > none.
-// Change prefers problem flags (dirty, untracked, ahead, behind, error, …)
-// and only reports clean when every present replica is clean and git was on.
-func rollupProjectOverall(replicas []api.ReplicaStatus, withGit bool) api.ProjectOverall {
-	out := api.ProjectOverall{ReplicaCount: len(replicas)}
-	if len(replicas) == 0 {
-		out.Presence = "none"
-		out.Change = "-"
-		return out
-	}
-
-	var present, missing, invalid int
-	for _, r := range replicas {
-		switch r.Presence {
-		case api.PresencePresent:
-			present++
-		case api.PresenceInvalid:
-			invalid++
-		default:
-			missing++
-		}
-	}
-	out.PresentCount = present
-
-	switch {
-	case invalid > 0 && present == 0 && missing == 0:
-		out.Presence = "invalid"
-	case invalid > 0:
-		out.Presence = "invalid"
-	case present == len(replicas):
-		out.Presence = "all-present"
-	case present == 0:
-		out.Presence = "missing"
-	default:
-		out.Presence = "partial"
-	}
-
-	if !withGit {
-		out.Change = "-"
-		return out
-	}
-	if present == 0 {
-		out.Change = "-"
-		return out
-	}
-
-	// Union change tokens from present replicas; drop bare clean until end.
-	tokenSet := make(map[string]struct{})
-	var order []string
-	addTok := func(t string) {
-		t = strings.TrimSpace(t)
-		if t == "" || t == "-" {
-			return
-		}
-		if _, ok := tokenSet[t]; ok {
-			return
-		}
-		tokenSet[t] = struct{}{}
-		order = append(order, t)
-	}
-	allClean := true
-	for _, r := range replicas {
-		if r.Presence != api.PresencePresent {
-			continue
-		}
-		ch := strings.TrimSpace(r.Change)
-		if ch == "" || ch == "-" {
-			allClean = false
-			continue
-		}
-		parts := strings.Fields(ch)
-		hasClean := false
-		hasProblem := false
-		for _, p := range parts {
-			if p == "clean" {
-				hasClean = true
-				continue
-			}
-			hasProblem = true
-			addTok(p)
-		}
-		if hasProblem || !hasClean {
-			allClean = false
-		}
-	}
-	if len(order) == 0 {
-		if allClean {
-			out.Change = "clean"
-		} else {
-			out.Change = "-"
-		}
-		return out
-	}
-	// Prefer problem tokens only (no trailing clean when mixed).
-	out.Change = strings.Join(order, " ")
-	return out
 }
 
 func (r Resolver) replicaStatus(ctx context.Context, p config.Project, replica string, opts StatusOptions) (api.ReplicaStatus, error) {
@@ -563,28 +442,56 @@ func (r Resolver) replicaStatus(ctx context.Context, p config.Project, replica s
 	}
 	pres := presence.Classify(path)
 	row := api.NewReplicaStatus()
-	row.URI = id.ReplicaURI(p.Domain, p.Name, replica)
-	row.Project = p.Name
-	row.Replica = replica
-	row.Domain = p.Domain
-	row.Path = path
-	row.Presence = api.PresenceFrom(pres)
-	row.Tags = append([]string(nil), p.Tags...)
+	row.ReplicaRef = api.ReplicaRefFrom(p.Domain, p.Name, replica)
+	row.Checkout = api.Checkout{
+		Path:     path,
+		Presence: api.PresenceFrom(pres),
+	}
 	row.Remote = p.Remote
+	row.Tags = append([]string(nil), p.Tags...)
 
 	if opts.Git && pres == presence.Present && r.Git != nil {
 		probe, err := r.Git.Probe(ctx, path)
-		if err != nil {
-			row.Change = "error"
-			row.Branch = "-"
-			return row, nil
-		}
-		row.Change = probe.Flags()
-		if probe.Branch != "" {
-			row.Branch = probe.Branch
-		}
+		applyProbe(&row.ObservedReplica, probe, err)
 	}
 	return row, nil
+}
+
+func applyProbe(row *api.ObservedReplica, probe gitcmd.ProbeResult, err error) {
+	if err != nil {
+		row.Change = &api.Change{VCS: api.VCSGit, Error: err.Error()}
+		return
+	}
+	row.Change = changeFromProbe(probe)
+	row.Head = headFromProbe(probe)
+}
+
+func changeFromProbe(p gitcmd.ProbeResult) *api.Change {
+	ch := &api.Change{
+		VCS:         api.VCSGit,
+		Dirty:       p.Dirty,
+		Untracked:   p.Untracked,
+		NoUpstream:  p.NoUpstream,
+		SyncUnknown: p.SyncUnknown,
+		Error:       p.Error,
+	}
+	if p.Ahead > 0 {
+		a := p.Ahead
+		ch.Ahead = &a
+	}
+	if p.Behind > 0 {
+		b := p.Behind
+		ch.Behind = &b
+	}
+	return ch
+}
+
+func headFromProbe(p gitcmd.ProbeResult) *api.Head {
+	h := &api.Head{VCS: api.VCSGit}
+	if p.Branch != "" && p.Branch != "DETACHED" {
+		h.Branch = p.Branch
+	}
+	return h
 }
 
 // classifyWorkspaceDir reports whether the project workspace directory exists.

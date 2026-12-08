@@ -18,7 +18,7 @@ The product needs:
 - Human/CLI bare shortcuts that **expand** to that URI
 - Clear ambiguity errors (never silent pick)
 
-ADR 011 already stamps `apiVersion: yerk/v1` on resources; resources should
+ADR 011 already stamps `apiVersion: yerk/v1alpha1` on resources; resources should
 carry the canonical URI once identity is defined.
 
 ## Decision
@@ -91,7 +91,7 @@ beside load/validate (`internal/config`) and call into `id`.
 
 - `Project`, `ProjectStatus`, and `ReplicaStatus` carry a `uri` field set to
   the canonical `yerk://…` form for that resource.
-- `apiVersion` remains `yerk/v1` (ADR 011). Casual renames of JSON keys are
+- `apiVersion` remains `yerk/v1alpha1` (ADR 011). Casual renames of JSON keys are
   avoided; breaking shape changes bump version or release notes.
 
 ### Package boundaries
@@ -121,7 +121,7 @@ lookup feature (not defined here).
 
 ## Related
 
-- [011](./011-api-resources.md) — resource shapes / `yerk/v1`
+- [011](./011-api-resources.md) — resource shapes / `yerk/v1alpha1`
 - [004](./004-config-and-catalog-split.md) — catalog file identity fields
 - [008](./008-domain-roots-and-relative-catalog-paths.md) — prior path join
 - [014](./014-host-local-path-model.md) — host placement; domain remains the **id** namespace

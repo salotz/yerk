@@ -9,6 +9,14 @@ Audience is end users.
 
 ## [Unreleased]
 
+### Breakages
+
+- Resource `apiVersion` is `yerk/v1alpha1` (RFC 039). JSON/YAML shapes follow the CUE domain model:
+  nested `workspace` (path, presence, placement); replica views use `name` for the catalog project (not `project`);
+  status `change`/`head` are typed objects, omitted when not probed; `ProjectStatus` is facts-only (no `overall` / default-replica snapshot);
+  `ToolConfig.workspaceDefaults` replaces `workspace`; `ConfigResolve` nests path/style/bound on `workspace`;
+  `DirContext` no longer copies placement or status overall. Table rollups stay printer-only.
+
 ## [0.0.2] - 2026-11-01
 
 Inspect dumps that were human-only now share the `--output` surface.

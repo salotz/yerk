@@ -43,7 +43,7 @@ yerk lookup . --output json                 # full ReplicaInfo / ProjectInfo
 yerk get "$(yerk lookup .)" --output json   # same via id
 ```
 
-Documents are `ProjectInfo` or `ReplicaInfo` with `apiVersion: yerk/v1`
+Documents are `ProjectInfo` or `ReplicaInfo` with `apiVersion: yerk/v1alpha1`
 (ADR 015). On `get`, `--output table` keeps the human key/value layout; on
 `lookup`, default/`table` stay URI-only. Shared flag surface: ADR 019.
 

@@ -55,20 +55,21 @@ Unknown path (no catalog workspace contains it) → error.
 
 ### Payloads (`internal/api`)
 
-New kinds (still `apiVersion: yerk/v1`):
+New kinds (still `apiVersion: yerk/v1alpha1`):
 
 | Kind | Role |
 | --- | --- |
-| `ProjectInfo` | Catalog identity + workspace path/presence + effective placement + URI |
-| `ReplicaInfo` | Catalog identity + replica path/presence (+ optional light probe fields) + placement + URI |
+| `ProjectInfo` | Catalog identity + `workspace` (path/presence/`placement`) + URI |
+| `ReplicaInfo` | Catalog identity (`name` is the project) + checkout path/presence + optional owning `workspace` + URI |
 
-Include at least: `uri`, `name`/`project`, `domain`, `remote`, `tags`,
-`defaultReplica` (project), workspace or replica `path` + `presence`, and a
-`placement` object (`style`, `bound`, optional `sources` / `warnings`).
+Include at least: `uri`, `domain`, `name`, `remote`, `tags`,
+`defaultReplica` (project), workspace or replica `path` + `presence`, and
+`workspace.placement` (`style`, `bound`, optional `warnings`). Replica views
+use `replica` for the distinguisher (not a git branch).
 
 Do **not** require a full git change probe for get/lookup by default (keep
-reads cheap). Presence classification is enough; change/branch may be omitted
-or left default.
+reads cheap). Presence classification is enough; `change`/`head` live on
+status resources only.
 
 ### Output
 

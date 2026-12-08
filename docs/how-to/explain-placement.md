@@ -19,7 +19,7 @@ workspace style) and the **effective** snapshot for one catalog project.
 2. **contributions** — layers from low → high precedence among ambient sources;
    bound **state** overrides ambient (with a warning if they disagree); explicit
    CLI would appear last (not set on a plain resolve).
-3. **effectiveStyle** / **bound** — what path math actually uses.
+3. **workspace.placement.style** / **bound** — what path math actually uses.
 
 Typical layers:
 

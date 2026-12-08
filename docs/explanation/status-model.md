@@ -244,8 +244,8 @@ ref, not renaming `no-upstream` to `unpushed` alone.
 
 | Invocation | View |
 | --- | --- |
-| `yerk status` / `yerk status <project>` | **ProjectStatus** — workspace path + default-replica presence/change summary |
-| `yerk status <project> <replica>` | **ReplicaStatus** — checkout path, presence, change, branch |
+| `yerk status` / `yerk status <project>` | **ProjectStatus** — workspace + replica observations (table rollups printer-only) |
+| `yerk status <project> <replica>` | **ReplicaStatus** — checkout path, presence, typed change/head |
 | `yerk status --tag <name>` | Project list filtered by declared catalog tag |
 | `yerk status --domain <name>` | Project list filtered by catalog domain |
 | `yerk status --presence-only` | Skip change probes |
@@ -261,8 +261,8 @@ Replica table: full checkout path and replica name.
 presence.Classify(path)     → missing | present | invalid
 gitcmd.Probe(repo)          → ProbeResult { Dirty, Untracked, Clean, Ahead, Behind, NoUpstream, SyncUnknown, Branch, Error }
 ProbeResult.Flags()         → space-separated CHANGE cell
-project.Resolver            → fills api.ReplicaStatus / ProjectStatus.DefaultReplica
-cli printers                → human tables
+project.Resolver            → fills api.ReplicaStatus / ProjectStatus (facts only)
+cli printers                → human tables and presence/change rollups
 ```
 
 Resources: [ADR 011](../../design/decisions/011-api-resources.md).

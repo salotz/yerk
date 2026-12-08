@@ -66,11 +66,8 @@ func TestDirContextReplicaPath(t *testing.T) {
 	if dc.Project == nil || dc.Project.Name != "yerk" {
 		t.Fatalf("project: %+v", dc.Project)
 	}
-	if dc.EffectiveStyle != "workspace-dir" {
-		t.Fatalf("style %q", dc.EffectiveStyle)
-	}
-	if dc.StatusOverall == nil {
-		t.Fatal("expected status overall")
+	if dc.Project == nil || dc.Project.Workspace.Placement == nil || dc.Project.Workspace.Placement.Style != "workspace-dir" {
+		t.Fatalf("workspace placement: %+v", dc.Project)
 	}
 	found := false
 	for _, n := range dc.LiveReplicas {

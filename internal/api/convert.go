@@ -9,18 +9,45 @@ import (
 	"github.com/salotz/yerk/internal/presence"
 )
 
-// ProjectFromConfig maps a catalog load struct to a Project resource.
-func ProjectFromConfig(p config.Project) Project {
-	return Project{
-		APIVersion:     APIVersion,
-		Kind:           KindProject,
-		URI:            id.ProjectURI(p.Domain, p.Name),
-		Name:           p.Name,
-		Domain:         p.Domain,
+// ProjectRefFrom returns canonical project identity.
+func ProjectRefFrom(domain, name string) ProjectRef {
+	domain = strings.TrimSpace(domain)
+	name = strings.TrimSpace(name)
+	return ProjectRef{
+		URI:    id.ProjectURI(domain, name),
+		Domain: domain,
+		Name:   name,
+	}
+}
+
+// ReplicaRefFrom returns canonical replica identity.
+func ReplicaRefFrom(domain, name, replica string) ReplicaRef {
+	domain = strings.TrimSpace(domain)
+	name = strings.TrimSpace(name)
+	replica = strings.TrimSpace(replica)
+	return ReplicaRef{
+		URI:     id.ReplicaURI(domain, name, replica),
+		Domain:  domain,
+		Name:    name,
+		Replica: replica,
+	}
+}
+
+// CatalogProjectFromConfig maps a catalog load struct to a CatalogProject fragment.
+func CatalogProjectFromConfig(p config.Project) CatalogProject {
+	return CatalogProject{
+		ProjectRef:     ProjectRefFrom(p.Domain, p.Name),
 		Remote:         p.Remote,
 		DefaultReplica: p.DefaultReplica,
 		Tags:           copyStrings(p.Tags),
 	}
+}
+
+// ProjectFromConfig maps a catalog load struct to a Project resource.
+func ProjectFromConfig(p config.Project) Project {
+	out := NewProject()
+	out.CatalogProject = CatalogProjectFromConfig(p)
+	return out
 }
 
 // CatalogFromConfig maps a loaded catalog to a Catalog resource.
@@ -41,8 +68,10 @@ func CatalogFromConfig(c config.Catalog) Catalog {
 func ToolConfigFromConfig(c config.Config, file, stateDir string) ToolConfig {
 	out := NewToolConfig()
 	out.File = strings.TrimSpace(file)
-	out.Workspace = ToolConfigWorkspace{Style: strings.TrimSpace(c.Workspace.Style)}
 	out.StateDir = strings.TrimSpace(stateDir)
+	if s := strings.TrimSpace(c.Workspace.Style); s != "" {
+		out.WorkspaceDefaults = &HostWorkspaceDefaults{Style: s}
+	}
 
 	if len(c.Domains) > 0 {
 		names := make([]string, 0, len(c.Domains))
@@ -62,16 +91,12 @@ func ToolConfigFromConfig(c config.Config, file, stateDir string) ToolConfig {
 	}
 
 	if len(c.Projects) > 0 {
-		rows := make([]ToolConfigProject, 0, len(c.Projects))
+		rows := make([]HostProjectBinding, 0, len(c.Projects))
 		for _, hp := range c.Projects {
-			row := ToolConfigProject{
-				Name:           strings.TrimSpace(hp.Name),
-				Domain:         strings.TrimSpace(hp.Domain),
+			row := HostProjectBinding{
+				ProjectRef:     ProjectRefFrom(hp.Domain, hp.Name),
 				Path:           strings.TrimSpace(hp.Path),
 				WorkspaceStyle: strings.TrimSpace(hp.WorkspaceStyle),
-			}
-			if row.Domain != "" && row.Name != "" {
-				row.URI = id.ProjectURI(row.Domain, row.Name)
 			}
 			if row.Path != "" {
 				if abs, err := config.ExpandUser(row.Path); err == nil && abs != "" && abs != row.Path {
@@ -114,13 +139,19 @@ func PresenceFrom(s presence.Status) Presence {
 	}
 }
 
+// NewProject returns a Project with TypeMeta fields set.
+func NewProject() Project {
+	return Project{
+		APIVersion: APIVersion,
+		Kind:       KindProject,
+	}
+}
+
 // NewReplicaStatus returns a ReplicaStatus with TypeMeta fields set.
 func NewReplicaStatus() ReplicaStatus {
 	return ReplicaStatus{
 		APIVersion: APIVersion,
 		Kind:       KindReplicaStatus,
-		Change:     "-",
-		Branch:     "-",
 	}
 }
 
@@ -185,17 +216,6 @@ func NewDirContext() DirContext {
 	return DirContext{
 		APIVersion: APIVersion,
 		Kind:       KindDirContext,
-	}
-}
-
-// Summary returns a compact ReplicaSummary from a full ReplicaStatus.
-func (r ReplicaStatus) Summary() ReplicaSummary {
-	return ReplicaSummary{
-		Name:     r.Replica,
-		Path:     r.Path,
-		Presence: r.Presence,
-		Change:   r.Change,
-		Branch:   r.Branch,
 	}
 }
 

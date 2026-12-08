@@ -178,13 +178,13 @@ func TestStatusPresenceOnly(t *testing.T) {
 	if rows[0].Kind != api.KindReplicaStatus || rows[0].APIVersion != api.APIVersion {
 		t.Fatalf("type meta: %+v", rows[0])
 	}
-	if rows[0].Project != "yerk" || rows[0].Presence != api.PresencePresent || rows[0].Change != "-" {
+	if rows[0].Name != "yerk" || rows[0].Presence != api.PresencePresent || rows[0].Change != nil {
 		t.Fatalf("yerk: %+v", rows[0])
 	}
 	if rows[0].Path != yerkReplica {
 		t.Fatalf("yerk path: got %q want %q", rows[0].Path, yerkReplica)
 	}
-	if rows[1].Project != "bimhaw" || rows[1].Presence != api.PresenceMissing {
+	if rows[1].Name != "bimhaw" || rows[1].Presence != api.PresenceMissing {
 		t.Fatalf("bimhaw: %+v", rows[1])
 	}
 	wantMissing := filepath.Join(root, "devel", "bimhaw", "main")
@@ -196,11 +196,11 @@ func TestStatusPresenceOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rows[0].Change != "clean no-upstream" {
-		t.Fatalf("change %q", rows[0].Change)
+	if rows[0].Change == nil || rows[0].Change.Dirty || rows[0].Change.Untracked || !rows[0].Change.NoUpstream {
+		t.Fatalf("change %+v", rows[0].Change)
 	}
-	if rows[0].Branch != "main" {
-		t.Fatalf("branch %q", rows[0].Branch)
+	if rows[0].Head == nil || rows[0].Head.Branch != "main" {
+		t.Fatalf("head %+v", rows[0].Head)
 	}
 }
 
@@ -233,43 +233,38 @@ func TestProjectStatus(t *testing.T) {
 	if st.Kind != api.KindProjectStatus || st.Name != "yerk" {
 		t.Fatalf("project status: %+v", st)
 	}
-	if st.WorkspacePath != yerkWS {
-		t.Fatalf("workspace path: got %q want %q", st.WorkspacePath, yerkWS)
+	if st.Workspace.Path != yerkWS {
+		t.Fatalf("workspace path: got %q want %q", st.Workspace.Path, yerkWS)
 	}
-	if st.WorkspacePresence != api.PresencePresent {
-		t.Fatalf("workspace presence: %s", st.WorkspacePresence)
+	if st.Workspace.Presence != api.PresencePresent {
+		t.Fatalf("workspace presence: %s", st.Workspace.Presence)
 	}
-	if st.DefaultReplica == nil {
-		t.Fatal("expected default replica summary")
-	}
-	if st.DefaultReplica.Name != "main" || st.DefaultReplica.Path != yerkReplica {
-		t.Fatalf("default replica: %+v", st.DefaultReplica)
-	}
-	if st.DefaultReplica.Presence != api.PresencePresent {
-		t.Fatalf("presence: %s", st.DefaultReplica.Presence)
-	}
-	if st.DefaultReplica.Change != "clean no-upstream" {
-		t.Fatalf("change: %q", st.DefaultReplica.Change)
-	}
-	if st.Overall == nil || st.Overall.Presence != "all-present" {
-		t.Fatalf("overall: %+v", st.Overall)
-	}
-	if st.Overall.Change != "clean" && st.Overall.Change != "no-upstream" && st.Overall.Change != "clean no-upstream" {
-		// rollup drops lone clean when other tokens exist; no-upstream alone is fine
-		if st.Overall.Change != "no-upstream" {
-			t.Fatalf("overall change: %q", st.Overall.Change)
-		}
+	if st.DefaultReplica != "main" {
+		t.Fatalf("default replica name: %q", st.DefaultReplica)
 	}
 	if len(st.Replicas) != 1 || st.Replicas[0].Replica != "main" {
 		t.Fatalf("replicas: %+v", st.Replicas)
+	}
+	rep := st.Replicas[0]
+	if rep.Path != yerkReplica || rep.Presence != api.PresencePresent {
+		t.Fatalf("replica row: %+v", rep)
+	}
+	if rep.Change == nil || rep.Change.Dirty || !rep.Change.NoUpstream {
+		t.Fatalf("change: %+v", rep.Change)
+	}
+	if rep.Head == nil || rep.Head.Branch != "main" {
+		t.Fatalf("head: %+v", rep.Head)
 	}
 
 	list, err := r.ProjectStatuses(context.Background(), []config.Project{p}, project.StatusOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(list) != 1 || list[0].DefaultReplica.Change != "-" {
+	if len(list) != 1 || list[0].DefaultReplica != "main" {
 		t.Fatalf("presence-only list: %+v", list)
+	}
+	if len(list[0].Replicas) != 1 || list[0].Replicas[0].Change != nil {
+		t.Fatalf("presence-only should omit change: %+v", list[0].Replicas)
 	}
 }
 
@@ -306,15 +301,13 @@ func TestProjectStatusMultipleReplicas(t *testing.T) {
 	if len(st.Replicas) != 2 {
 		t.Fatalf("want 2 replicas, got %+v", st.Replicas)
 	}
-	if st.Overall == nil || st.Overall.Presence != "all-present" || st.Overall.PresentCount != 2 {
-		t.Fatalf("overall %+v", st.Overall)
-	}
-	// Dirty should surface in overall; clean should not dominate.
-	if !strings.Contains(st.Overall.Change, "dirty") {
-		t.Fatalf("overall change should surface dirty: %q", st.Overall.Change)
-	}
-	if strings.Contains(st.Overall.Change, "clean") {
-		t.Fatalf("overall should not keep clean when dirty: %q", st.Overall.Change)
+	for _, rep := range st.Replicas {
+		if rep.Presence != api.PresencePresent {
+			t.Fatalf("replica presence %+v", rep)
+		}
+		if rep.Change == nil || !rep.Change.Dirty {
+			t.Fatalf("expected dirty change %+v", rep.Change)
+		}
 	}
 }
 
@@ -343,8 +336,14 @@ func TestReplicaStatusNamed(t *testing.T) {
 	if row.Replica != "feature" || row.Path != feature {
 		t.Fatalf("%+v", row)
 	}
-	if row.Presence != api.PresencePresent || row.Change != "dirty no-upstream" {
+	if row.Presence != api.PresencePresent {
 		t.Fatalf("%+v", row)
+	}
+	if row.Change == nil || !row.Change.Dirty || !row.Change.NoUpstream {
+		t.Fatalf("change %+v", row.Change)
+	}
+	if row.Head == nil || row.Head.Branch != "feature" {
+		t.Fatalf("head %+v", row.Head)
 	}
 }
 

@@ -81,7 +81,7 @@ func ToolContext() (api.ToolContext, error) {
 		"Full env docs: yerk help envvars; live: yerk envvars",
 	}
 	out.Notes = []string{
-		"JSON keys are best-effort stable under apiVersion yerk/v1 (ADR 017); avoid casual renames",
+		"JSON keys are best-effort stable under apiVersion yerk/v1alpha1 (ADR 017); avoid casual renames",
 		"Identity is not a filesystem path; use yerk:// or bare domain/name",
 		"Do not scrape status tables when get/lookup/context JSON is available",
 	}
@@ -127,9 +127,9 @@ func (r Resolver) DirContext(ctx context.Context, projects []config.Project, pat
 		rep := *result.Replica
 		out.Replica = &rep
 		// Project info for the same row (catalog).
-		cp, ok := findProject(projects, rep.Domain, rep.Project)
+		cp, ok := findProject(projects, rep.Domain, rep.Name)
 		if !ok {
-			return out, fmt.Errorf("context dir: catalog missing %s/%s", rep.Domain, rep.Project)
+			return out, fmt.Errorf("context dir: catalog missing %s/%s", rep.Domain, rep.Name)
 		}
 		p = cp
 		pi, err := r.ProjectInfo(p)
@@ -150,29 +150,10 @@ func (r Resolver) DirContext(ctx context.Context, projects []config.Project, pat
 		return out, fmt.Errorf("context dir: empty lookup for %s", abs)
 	}
 
-	// Compact placement from ConfigResolve (same merge; no second policy).
-	cr, err := r.ConfigResolve(p)
+	// Live replica names (presence only; change probes belong on status).
+	st, err := r.ProjectStatus(ctx, p, StatusOptions{Git: false, Network: opts.Network})
 	if err != nil {
 		return out, err
-	}
-	out.EffectiveStyle = cr.EffectiveStyle
-	out.Bound = cr.Bound
-	out.Warnings = append([]string(nil), cr.Warnings...)
-	if out.Project != nil && out.Project.Placement != nil {
-		out.Placement = out.Project.Placement
-	} else if out.Replica != nil && out.Replica.Placement != nil {
-		out.Placement = out.Replica.Placement
-	}
-
-	// Short status: presence-oriented by default (cheap).
-	stOpts := StatusOptions{Git: opts.Git, Network: opts.Network || opts.Git}
-	st, err := r.ProjectStatus(ctx, p, stOpts)
-	if err != nil {
-		return out, err
-	}
-	if st.Overall != nil {
-		ov := *st.Overall
-		out.StatusOverall = &ov
 	}
 	for _, row := range st.Replicas {
 		if row.Presence == api.PresencePresent {

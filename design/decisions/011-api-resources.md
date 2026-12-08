@@ -37,7 +37,7 @@ collectors, printers, and future serializers.
 
 Resources are plain Go structs with:
 
-- `APIVersion` — currently `yerk/v1`
+- `APIVersion` — currently `yerk/v1alpha1`
 - `Kind` — type name string (`Project`, `Catalog`, `ProjectStatus`,
   `ReplicaStatus`, …)
 - Documented exported fields and `json` tags (yaml can reuse json names
@@ -52,8 +52,8 @@ small; add list wrappers only when a printer or `get` needs them.
 | --- | --- |
 | `Project` | Registry object: catalog identity and desired placement fields |
 | `Catalog` | Tag vocabulary + list of `Project` |
-| `ReplicaStatus` | Observed state for one replica (path, presence, change, branch) |
-| `ProjectStatus` | Project-scoped view (workspace path + optional default-replica summary) |
+| `ReplicaStatus` | Observed state for one replica (path, presence, typed change/head) |
+| `ProjectStatus` | Project-scoped view (workspace + replica observations; rollups are printer-only) |
 
 Load adapters **map into** these types (`config.Project` → `api.Project`,
 status collection → `ReplicaStatus` / later `ProjectStatus`). Commands

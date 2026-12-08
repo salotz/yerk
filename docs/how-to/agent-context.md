@@ -22,7 +22,7 @@ Give an AI agent or tool a **single structured dump** of yerk vocabulary and
    yerk context --output yaml
    ```
 
-2. **Directory context** (cwd or path → project/replica + placement + short status):
+2. **Directory context** (cwd or path → project/replica):
 
    ```sh
    yerk context dir
@@ -31,11 +31,11 @@ Give an AI agent or tool a **single structured dump** of yerk vocabulary and
    yerk context dir --output json
    ```
 
-   Prefer replica match when under a checkout. Includes effective style, bound
-   flag, live replica names, and overall presence rollup. Change probes are
-   off by default; pass `--git` if overall change is needed.
+   Prefer replica match when under a checkout. Includes ProjectInfo/ReplicaInfo
+   (placement on `workspace.placement`) and live replica names. Change probes
+   are `yerk status`, not this dump.
 
-3. **Stability:** JSON/YAML use `apiVersion: yerk/v1` and kinds `ToolContext` /
+3. **Stability:** JSON/YAML use `apiVersion: yerk/v1alpha1` and kinds `ToolContext` /
    `DirContext`. Keys are best-effort stable (ADR 017/019) — do not rely on casual
    renames; breaks bump version or release notes.
 

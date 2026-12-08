@@ -26,7 +26,7 @@ const (
 
 // Project holds tool-written binding for one catalog project on this host.
 type Project struct {
-	// APIVersion matches api resources (yerk/v1).
+	// APIVersion matches api resources (yerk/v1alpha1).
 	APIVersion string `json:"apiVersion"`
 	// WorkspaceStyle is the bound style name used for path math (ADR 013).
 	WorkspaceStyle string `json:"workspaceStyle,omitempty"`

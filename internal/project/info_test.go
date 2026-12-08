@@ -44,14 +44,14 @@ func TestProjectAndReplicaInfo(t *testing.T) {
 	if pi.URI != "yerk://personal/yerk" {
 		t.Fatalf("uri %q", pi.URI)
 	}
-	if pi.WorkspacePath != ws {
-		t.Fatalf("ws %q want %q", pi.WorkspacePath, ws)
+	if pi.Workspace.Path != ws {
+		t.Fatalf("ws %q want %q", pi.Workspace.Path, ws)
 	}
-	if pi.WorkspacePresence != api.PresencePresent {
-		t.Fatalf("presence %q", pi.WorkspacePresence)
+	if pi.Workspace.Presence != api.PresencePresent {
+		t.Fatalf("presence %q", pi.Workspace.Presence)
 	}
-	if pi.Placement == nil || pi.Placement.Style != "workspace-dir" {
-		t.Fatalf("placement %+v", pi.Placement)
+	if pi.Workspace.Placement == nil || pi.Workspace.Placement.Style != "workspace-dir" {
+		t.Fatalf("placement %+v", pi.Workspace.Placement)
 	}
 
 	ri, err := r.ReplicaInfo(p, "main")
@@ -229,7 +229,7 @@ func TestLookupLongestRootWins(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Replica == nil || got.Replica.Project != "inner" {
+	if got.Replica == nil || got.Replica.Name != "inner" {
 		t.Fatalf("want inner replica, got %+v", got)
 	}
 }

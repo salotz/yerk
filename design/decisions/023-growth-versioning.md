@@ -67,7 +67,7 @@ Rules (from RFC 002, applied here):
 | Surface | Scheme | Notes |
 | --- | --- | --- |
 | Product / binary version | **B.R.G** (this ADR) | `yerk version`, release tags, install metadata |
-| API resources `apiVersion` | `yerk/v1` (ADR 011) | Wire format generation; bump only on resource schema breaks |
+| API resources `apiVersion` | `yerk/v1alpha1` (ADR 011) | Wire format generation; bump only on resource schema breaks |
 | `.appinfo/meta.toml` `version` | RFC 030 appinfo doc version | Not the CLI product version |
 
 Do not conflate these three.
