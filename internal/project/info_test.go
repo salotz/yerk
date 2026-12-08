@@ -148,6 +148,55 @@ func TestLookupPathWalkUp(t *testing.T) {
 	}
 }
 
+func TestLookupSymlinkReplicaLeaf(t *testing.T) {
+	t.Setenv("YERK__STATE_DIR", filepath.Join(t.TempDir(), "state"))
+	root := t.TempDir()
+	ws := filepath.Join(root, "devel", "bimker")
+	realMain := filepath.Join(root, "home", "bimker")
+	leaf := filepath.Join(ws, "master")
+	deep := filepath.Join(leaf, "lib", "configs")
+	if err := os.MkdirAll(filepath.Join(realMain, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(realMain, "lib", "configs"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(ws, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(realMain, leaf); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg := config.Config{
+		Workspace: config.Workspace{Style: "workspace-dir"},
+		Projects:  hostProjects(root, "personal/bimker", "devel/bimker"),
+	}
+	r, err := project.NewResolver(cfg, fakeGit{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	projects := []config.Project{
+		{Name: "bimker", Domain: "personal", Remote: "x", DefaultReplica: "master"},
+	}
+
+	got, err := r.LookupPath(projects, deep, project.LookupAny)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Replica == nil || got.Replica.Replica != "master" {
+		t.Fatalf("want replica master: %+v", got)
+	}
+	if got.Replica.Path != leaf {
+		t.Fatalf("layout path %q want %q", got.Replica.Path, leaf)
+	}
+
+	// Canonical home path is not a yerk layout path.
+	if _, err := r.LookupPath(projects, realMain, project.LookupAny); err == nil {
+		t.Fatal("lookup of symlink target should miss")
+	}
+}
+
 func TestLookupNameTags(t *testing.T) {
 	t.Setenv("YERK__STATE_DIR", filepath.Join(t.TempDir(), "state"))
 	root := t.TempDir()

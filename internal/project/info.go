@@ -377,10 +377,8 @@ func absLookupPath(path string) (string, error) {
 		}
 		expanded = filepath.Join(cwd, expanded)
 	}
-	// Prefer EvalSymlinks when the path exists; else Clean only.
-	if resolved, err := filepath.EvalSymlinks(expanded); err == nil {
-		return resolved, nil
-	}
+	// Do not EvalSymlinks: replica leaves may be host symlinks (e.g. master →
+	// ~/.bimker). Canonicalizing would leave the workspace tree and miss.
 	return filepath.Clean(expanded), nil
 }
 
