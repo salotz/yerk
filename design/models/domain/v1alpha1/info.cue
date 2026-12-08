@@ -1,4 +1,4 @@
-package models
+package v1alpha1
 
 // Single-project read model for get/lookup (ADR 015).
 // Richer than bare Project: host paths, presence, and effective placement.

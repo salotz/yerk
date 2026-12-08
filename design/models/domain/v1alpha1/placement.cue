@@ -1,4 +1,4 @@
-package models
+package v1alpha1
 
 // Effective placement snapshot embedded on get/lookup (ADR 013/015).
 #PlacementInfo: {

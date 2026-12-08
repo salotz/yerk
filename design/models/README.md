@@ -13,9 +13,9 @@ Functions and traces come later.
 ## Layout
 
 - `cue.mod/`: CUE module `salotz.info/yerk/domspec`
-- `cue.mod/module.cue`: pins `salotz.info/{git,std,unix,url}`, RFC 027/033, XDG basedir, PRJ Spec (RFC 027 transitive)
+- `cue.mod/module.cue`: pins `salotz.info/{git,std,unix,url}`, RFC 027/033/039, XDG basedir, PRJ Spec (RFC 027 transitive)
 - `cue.mod/local-module.cue`: gitignored replaces into RFCs `external/` and `rfcs/`
-- `domain/v1alpha1/`: wire generation `yerk/v1alpha1` (unstable)
+- `domain/v1alpha1/`: wire generation `yerk/v1alpha1` (RFC 039 alpha; no compatibility promise)
 - `domain/v1alpha1/core.cue`: shared scalars (identity, paths, `#WorkspaceStyle`, `#Presence`, …)
 - `domain/v1alpha1/catalog.cue`: `Project`, `Catalog`
 - `domain/v1alpha1/placement.cue`: placement snapshot, style spec
@@ -26,8 +26,8 @@ Functions and traces come later.
 - `domain/v1alpha1/layout.cue`: on-disk layouts (RFC 033 dirshape)
 - `domain/v1alpha1/resources.cue`: `#Resource` tagged union (deferred; candidate to delete)
 
-Package clause is still `models` (should become `v1alpha1`). Field names
-match JSON (`defaultReplica`, not `DefaultReplica`).
+Package clause is `v1alpha1` (RFC 039 directory/package convention). Field
+names match JSON (`defaultReplica`, not `DefaultReplica`).
 
 ## External and RFC types
 
@@ -35,6 +35,7 @@ Reuse rather than re-encode. Product grammar stays here.
 
 | Product type | Source |
 |--------------|--------|
+| `#APIVersion`, `#APIVersionIdentity` | RFC 039 `#APIVersion` / `#APIVersionStruct`, pinned to `yerk/v1alpha1` |
 | `#AbsUnixPath`, `#HostPath` | `salotz.info/unix/path` |
 | `#GitRemote` | `salotz.info/git/url` (`#Remote`) |
 | `#BranchName` | `salotz.info/git/refs` plus `"-"` as a product sentinel |
@@ -48,6 +49,8 @@ Reuse rather than re-encode. Product grammar stays here.
 `name-tags`. Product `yerk://` URIs stay here; generic URL strings are
 `salotz.info/url/core` (schemes in `…/common`). `#ProductVersion` is a
 string, not RFC 002 `#Version` (untagged builds stamp `0.0.0-dev`).
+Wire `apiVersion` is RFC 039 (`yerk/v1alpha1`); Go `internal/api` still
+stamps `yerk/v1` until that layer is aligned.
 
 Not imported (wrong grammar or out of scope):
 

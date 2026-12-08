@@ -1,4 +1,4 @@
-package models
+package v1alpha1
 
 import (
 	"salotz.info/git/refs"
@@ -7,12 +7,21 @@ import (
 	"salotz.info/unix/path"
 	"salotz.info/unix/varsets/posix"
 	rfc027 "salotz.info/rfcs/027_env-nexps:schemas"
+	rfc039 "salotz.info/rfcs/039_schema-versioning:schemas"
 	xdg "specifications.freedesktop.org/basedir:schemas"
 )
 
-// Product API version stamped on yerk resources.
-// v1alpha1: first draft of the v1 generation; no compatibility promise.
-#APIVersion: "yerk/v1alpha1"
+// Document generation for this package (RFC 039).
+// Not product B.R.G (RFC 002) and not the CUE module major (@v0).
+// Alpha: first draft of generation 1; no compatibility promise.
+#APIVersionIdentity: rfc039.#APIVersionStruct & {
+	group:     "yerk"
+	major:     1
+	channel:   "alpha"
+	iteration: 1
+}
+
+#APIVersion: rfc039.#APIVersion & #APIVersionIdentity.apiVersion
 
 // Closed set of wire Kind values (ADR 011).
 #Kind:
@@ -156,4 +165,6 @@ _examples: {
 	home:     #PlatformEnvVar & "HOME"
 	style:    #WorkspaceStyle & "name-tags"
 	presence: #Presence & "present"
+	api:      #APIVersion & "yerk/v1alpha1"
+	ident:    #APIVersionIdentity
 }

@@ -1,4 +1,4 @@
-package models
+package v1alpha1
 
 // Host/tool config dump for `config show` (ADR 019).
 // Distinct from ConfigResolve (per-project placement stack).

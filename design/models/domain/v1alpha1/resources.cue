@@ -1,4 +1,4 @@
-package models
+package v1alpha1
 
 // Tagged union of yerk wire resource kinds. Discriminator is kind.
 #Resource:

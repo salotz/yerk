@@ -1,4 +1,4 @@
-package models
+package v1alpha1
 
 import dirshape "salotz.info/rfcs/033_dirshape:schemas"
 

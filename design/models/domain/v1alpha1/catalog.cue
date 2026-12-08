@@ -1,4 +1,4 @@
-package models
+package v1alpha1
 
 // Catalog registry resource: identity and version-control metadata.
 // Host workspace paths live in tool config [[projects]] (ADR 014), not here.

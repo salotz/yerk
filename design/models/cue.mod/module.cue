@@ -21,6 +21,9 @@ deps: {
 	"salotz.info/rfcs/033_dirshape@v0": {
 		v: "v0.0.1"
 	}
+	"salotz.info/rfcs/039_schema-versioning@v0": {
+		v: "v0.0.1"
+	}
 	"specifications.freedesktop.org/basedir@v0": {
 		v: "v0.0.1"
 	}

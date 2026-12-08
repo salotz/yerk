@@ -1,4 +1,4 @@
-package models
+package v1alpha1
 
 // Observed state for one replica checkout on this host.
 #ReplicaStatus: {

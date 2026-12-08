@@ -1,4 +1,4 @@
-package models
+package v1alpha1
 
 // Live process environment dump for `yerk envvars` (ADR 005/019).
 #EnvVars: {
