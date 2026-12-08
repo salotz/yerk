@@ -1,65 +1,101 @@
 package v1alpha1
 
+// Git probe of a present checkout. Not identity, not path.
+#ReplicaObservation: {
+	change?: #Change
+	head?:   #Head
+}
+
+// Replica plus observation. Status rows; not get/lookup.
+#ObservedReplica: {
+	#Replica
+	#ReplicaObservation
+}
+
 // Observed state for one replica checkout on this host.
 #ReplicaStatus: {
 	#ResourceMeta
 	kind: "ReplicaStatus"
-
-	uri?:     #ReplicaURI
-	project:  #ProjectName
-	replica:  #ReplicaName
-	domain?:  #ProjectDomain
-	path:     #AbsUnixPath
-	presence: #Presence
-
-	// Space-separated change flags, "-" when not probed, or "error".
-	change?: #ChangeStatus
-
-	// Checked-out branch short name when known; "-" if N/A.
-	branch?: #BranchName
-
-	tags?: [...#Tag]
-	remote?: #GitRemote
+	#ObservedReplica
 }
 
-// Compact default-replica snapshot embedded on ProjectStatus.
-#ReplicaSummary: {
-	name:     #ReplicaName
-	path:     #AbsUnixPath
-	presence: #Presence
-	change?:  #ChangeStatus
-	branch?:  #BranchName
-}
-
-// Rollup of replica presence/change for one project.
-// Clean only when every present replica is clean and none are
-// missing/invalid relative to the collected set.
-#ProjectOverall: {
-	presence:     #OverallPresence
-	change?:      #ChangeStatus
-	replicaCount: #Count
-	presentCount: #Count
-}
-
-// Project-scoped status view (workspace + replicas + overall).
-// ReplicaStatus remains the one-replica resource.
+// Project-scoped status: catalog identity, workspace, replica observations.
+// Presence/change rollups are printer-only (not fields).
 #ProjectStatus: {
 	#ResourceMeta
 	kind: "ProjectStatus"
+	#CatalogProject
 
-	uri?:               #ProjectURI
-	name:               #ProjectName
-	domain?:            #ProjectDomain
-	workspacePath:      #AbsUnixPath
-	workspacePresence?: #Presence
+	workspace: #Workspace
+	replicas?: [...#ObservedReplica]
+}
 
-	// Default/main replica (always included when known).
-	defaultReplica?: #ReplicaSummary
-
-	// Live on-disk replicas plus default when missing (probed).
-	replicas?: [...#ReplicaStatus]
-
-	overall?: #ProjectOverall
-	tags?: [...#Tag]
-	remote?: #GitRemote
+_examples: {
+	replicaObservation: #ReplicaObservation & {
+		change: {
+			vcs:       "git"
+			dirty:     false
+			untracked: false
+			ahead:     1
+		}
+		head: {
+			vcs:    "git"
+			branch: "main"
+		}
+	}
+	statusReplica: #ObservedReplica & {
+		domain:   "personal"
+		name:     "yerk"
+		replica:  "main"
+		path:     "/home/salotz/tree/personal/devel/yerk/main"
+		presence: "present"
+		change: {
+			vcs:       "git"
+			dirty:     false
+			untracked: false
+			ahead:     1
+		}
+		head: {
+			vcs:    "git"
+			branch: "main"
+		}
+		tags: ["coding-tools", "go"]
+		remote: "git@github.com:salotz/yerk.git"
+	}
+	replicaStatus: #ReplicaStatus & statusReplica & {
+		apiVersion: "yerk/v1alpha1"
+		kind:       "ReplicaStatus"
+	}
+	projectStatus: #ProjectStatus & {
+		apiVersion:     "yerk/v1alpha1"
+		kind:           "ProjectStatus"
+		domain:         "personal"
+		name:           "yerk"
+		remote:         "git@github.com:salotz/yerk.git"
+		defaultReplica: "main"
+		tags: ["coding-tools", "go"]
+		workspace: {
+			path:     "/home/salotz/tree/personal/devel/yerk"
+			presence: "present"
+		}
+		replicas: [{
+			domain:   "personal"
+			name:     "yerk"
+			replica:  "main"
+			path:     "/home/salotz/tree/personal/devel/yerk/main"
+			presence: "present"
+			change: {
+				vcs:       "git"
+				dirty:     false
+				untracked: false
+				ahead:     1
+			}
+			head: {
+				vcs:    "git"
+				branch: "main"
+			}
+			tags: ["coding-tools", "go"]
+			remote: "git@github.com:salotz/yerk.git"
+		}]
+	}
 }

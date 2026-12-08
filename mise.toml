@@ -38,12 +38,12 @@ depends = ["build"]
 [tasks."models:vet"]
 description = "Validate CUE domain models under design/models"
 dir = "design/models"
-run = "cue vet ./domain/v1alpha1"
+run = "cue vet ./domain/v1alpha1 ./app/v1alpha1"
 
 [tasks."models:fmt"]
 description = "Format CUE files under design/models"
 dir = "design/models"
-run = "cue fmt ./domain/v1alpha1"
+run = "cue fmt ./domain/v1alpha1 ./app/v1alpha1"
 
 [tasks.test]
 description = "Run Go tests"

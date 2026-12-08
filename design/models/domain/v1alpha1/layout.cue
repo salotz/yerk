@@ -78,10 +78,11 @@ import dirshape "salotz.info/rfcs/033_dirshape:schemas"
 }
 
 _examples: {
-	configFile: #ConfigFilename & "config.toml"
-	stateFile:  #StateFilename & "state.json"
-	config:     #HostConfigLayoutSpec
-	state:      #HostStateLayoutSpec
-	dirLocal:   #DirLocalLayoutSpec
-	workspace:  #WorkspaceDirLayoutSpec
+	configFile:  #ConfigFilename & "config.toml"
+	catalogFile: #CatalogFilename & "catalog.toml"
+	stateFile:   #StateFilename & "state.json"
+	config:      #HostConfigLayoutSpec
+	state:       #HostStateLayoutSpec
+	dirLocal:    #DirLocalLayoutSpec
+	workspace:   #WorkspaceDirLayoutSpec
 }

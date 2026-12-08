@@ -1,57 +1,80 @@
 package v1alpha1
 
+import (
+	"salotz.info/git/url"
+	"salotz.info/unix/path"
+)
+
+// One replica checkout on this host. Not a wire resource (no envelope).
+// No git probe: change/head live on #ObservedReplica / ReplicaStatus.
+#Replica: {
+	#ReplicaRef
+	#Checkout
+	remote?: url.#Remote
+	tags?: [...#Tag]
+}
+
 // Single-project read model for get/lookup (ADR 015).
-// Richer than bare Project: host paths, presence, and effective placement.
-// workspacePath is the project workspace directory, not a replica checkout.
 #ProjectInfo: {
 	#ResourceMeta
 	kind: "ProjectInfo"
+	#CatalogProject
 
-	uri?:            #ProjectURI
-	name:            #ProjectName
-	domain?:         #ProjectDomain
-	remote?:         #GitRemote
-	defaultReplica?: #ReplicaName
-	tags?: [...#Tag]
-
-	// Absolute project workspace directory.
-	workspacePath: #AbsUnixPath
-
-	// Presence of the workspace directory.
-	workspacePresence?: #Presence
-
-	placement?: #PlacementInfo
+	workspace: #Workspace
 
 	// Absolute path that triggered lookup (lookup only).
-	matchedPath?: #AbsUnixPath
+	matchedPath?: path.#AbsUnixPath
 }
 
-// Single-replica read model for get/lookup (ADR 015).
+// Single-replica read model for get/lookup (ADR 015). Cheap: no change/head.
 #ReplicaInfo: {
 	#ResourceMeta
 	kind: "ReplicaInfo"
+	#Replica
 
-	uri?: #ReplicaURI
+	// Owning project workspace.
+	workspace?: #Workspace
 
-	// Catalog project name.
-	project: #ProjectName
+	matchedPath?: path.#AbsUnixPath
+}
 
-	// Replica distinguisher.
-	replica: #ReplicaName
-
-	domain?: #ProjectDomain
-	remote?: #GitRemote
-	tags?: [...#Tag]
-
-	// Absolute on-disk checkout path.
-	path: #AbsUnixPath
-
-	presence: #Presence
-
-	// Owning project workspace directory.
-	workspacePath?: #AbsUnixPath
-
-	placement?: #PlacementInfo
-
-	matchedPath?: #AbsUnixPath
+_examples: {
+	infoReplica: #Replica & {
+		domain:   "personal"
+		name:     "yerk"
+		replica:  "main"
+		path:     "/home/salotz/tree/personal/devel/yerk/main"
+		presence: "present"
+		remote:   "git@github.com:salotz/yerk.git"
+		tags: ["coding-tools", "go"]
+	}
+	projectInfo: #ProjectInfo & {
+		apiVersion:     "yerk/v1alpha1"
+		kind:           "ProjectInfo"
+		domain:         "personal"
+		name:           "yerk"
+		remote:         "git@github.com:salotz/yerk.git"
+		defaultReplica: "main"
+		tags: ["coding-tools", "go"]
+		workspace: {
+			path:     "/home/salotz/tree/personal/devel/yerk"
+			presence: "present"
+			placement: {
+				style: "workspace-dir"
+				bound: true
+			}
+		}
+	}
+	replicaInfo: #ReplicaInfo & infoReplica & {
+		apiVersion: "yerk/v1alpha1"
+		kind:       "ReplicaInfo"
+		workspace: {
+			path: "/home/salotz/tree/personal/devel/yerk"
+			placement: {
+				style: "workspace-dir"
+				bound: true
+			}
+		}
+		matchedPath: "/home/salotz/tree/personal/devel/yerk/main"
+	}
 }
