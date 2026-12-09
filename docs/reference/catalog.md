@@ -15,6 +15,7 @@ Status: **stub**
 | Field | Required | Meaning |
 | --- | --- | --- |
 | `tags` | no | Closed vocabulary; project `tags` must be members (ADR 010) |
+| `[subproject].sentinels` | no | Marker **basenames** scanned in live replicas. **Omitted** (or omitted key) → hardcoded default (`.prjx-subproject.str`; name = first non-empty line). `sentinels = []` → no subprojects. An explicit list **replaces** the default (does not union). |
 
 ## `[[projects]]` fields
 

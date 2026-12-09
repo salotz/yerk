@@ -16,27 +16,38 @@ import (
 // Scheme is the canonical URI scheme (with hierarchical // form).
 const Scheme = "yerk"
 
-// Ref is a parsed project or replica reference.
+// Ref is a parsed project, replica, or subproject reference.
 type Ref struct {
-	Domain  string
-	Project string
-	Replica string // empty ⇒ project-only
+	Domain     string
+	Project    string
+	Replica    string // empty ⇒ project-only
+	Subproject string // empty ⇒ not a subproject; requires Replica (ADR 026)
 }
 
-// IsReplica reports whether the ref includes a replica distinguisher.
+// IsReplica reports whether the ref is replica-only (third segment, no fourth).
 func (r Ref) IsReplica() bool {
-	return r.Replica != ""
+	return r.Replica != "" && r.Subproject == ""
 }
 
-// Bare returns the bare identifier (domain/project[/replica]).
+// IsSubproject reports whether the ref includes a subproject (fourth segment).
+func (r Ref) IsSubproject() bool {
+	return r.Subproject != ""
+}
+
+// Bare returns the bare identifier (domain/project[/replica[/subproject]]).
 func (r Ref) Bare() string {
 	if r.Domain == "" || r.Project == "" {
 		return ""
 	}
+	s := r.Domain + "/" + r.Project
 	if r.Replica == "" {
-		return r.Domain + "/" + r.Project
+		return s
 	}
-	return r.Domain + "/" + r.Project + "/" + r.Replica
+	s += "/" + r.Replica
+	if r.Subproject != "" {
+		s += "/" + r.Subproject
+	}
+	return s
 }
 
 // URI returns the canonical yerk:// URI for this ref.
@@ -63,6 +74,11 @@ func ReplicaURI(domain, project, replica string) string {
 	return Ref{Domain: domain, Project: project, Replica: replica}.URI()
 }
 
+// SubprojectURI returns yerk://domain/project/replica/subproject.
+func SubprojectURI(domain, project, replica, subproject string) string {
+	return Ref{Domain: domain, Project: project, Replica: replica, Subproject: subproject}.URI()
+}
+
 // ProjectKey is the minimum catalog identity needed to expand short names.
 type ProjectKey struct {
 	Domain string
@@ -71,7 +87,7 @@ type ProjectKey struct {
 
 // Parse parses a bare identifier or canonical URI without catalog expansion.
 // Single-segment short names are returned with empty Domain (caller must Expand).
-// Two- or three-segment forms require an explicit domain.
+// Two or more segments: domain/project[/replica[/subproject…]] without expansion.
 func Parse(s string) (Ref, error) {
 	s = strings.TrimSpace(s)
 	if s == "" {
@@ -106,8 +122,8 @@ func Parse(s string) (Ref, error) {
 	}
 
 	parts := strings.Split(bare, "/")
-	if len(parts) == 0 || len(parts) > 3 {
-		return Ref{}, fmt.Errorf("identifier %q: want domain/project[/replica] (at most 3 segments)", s)
+	if len(parts) == 0 {
+		return Ref{}, fmt.Errorf("identifier %q: empty path", s)
 	}
 	for i, p := range parts {
 		if err := validateSegment(p); err != nil {
@@ -117,12 +133,18 @@ func Parse(s string) (Ref, error) {
 
 	switch len(parts) {
 	case 1:
-		// Short project name; domain filled by Expand.
 		return Ref{Project: parts[0]}, nil
 	case 2:
 		return Ref{Domain: parts[0], Project: parts[1]}, nil
-	default:
+	case 3:
 		return Ref{Domain: parts[0], Project: parts[1], Replica: parts[2]}, nil
+	default:
+		return Ref{
+			Domain:     parts[0],
+			Project:    parts[1],
+			Replica:    parts[2],
+			Subproject: strings.Join(parts[3:], "/"),
+		}, nil
 	}
 }
 
@@ -132,42 +154,65 @@ func Parse(s string) (Ref, error) {
 //   - one segment: unique short project name → domain/name
 //   - two segments: domain/project if that pair exists; else unique short
 //     name + replica (e.g. wumpus/main when only one wumpus)
-//   - three segments or yerk://…: fully qualified; must exist when keys ≠ nil
+//   - three segments: domain/project/replica if the pair exists; else unique
+//     short name + replica + subproject
+//   - four or more: fully qualified nested subproject if the pair exists; else
+//     unique short name + replica + remaining subproject path
 func Expand(input string, keys []ProjectKey) (Ref, error) {
 	ref, err := Parse(input)
 	if err != nil {
 		return Ref{}, err
 	}
 
-	// Fully qualified three-segment, or URI/bare with domain already set from
-	// three segments: Domain+Project+Replica from Parse.
-	// Two-segment Parse always sets Domain=parts[0], Project=parts[1].
+	if ref.Subproject != "" {
+		if keys == nil || hasProject(keys, ref.Domain, ref.Project) {
+			return ref, nil
+		}
+		shortName, replica := ref.Domain, ref.Project
+		sub := ref.Replica + "/" + ref.Subproject
+		expanded, err := expandShortProject(shortName, replica, sub, keys)
+		if err == nil {
+			return expanded, nil
+		}
+		matches := findByName(keys, shortName)
+		if len(matches) == 0 {
+			return Ref{}, fmt.Errorf("project %q not in catalog", shortName+"/"+replica)
+		}
+		return Ref{}, err
+	}
+
 	if ref.Domain != "" && ref.Replica != "" {
-		if keys != nil && !hasProject(keys, ref.Domain, ref.Project) {
-			return Ref{}, fmt.Errorf("project %q not in catalog", ref.BareProject())
+		if keys != nil && hasProject(keys, ref.Domain, ref.Project) {
+			return ref, nil
+		}
+		shortName, replica, sub := ref.Domain, ref.Project, ref.Replica
+		expanded, err := expandShortProject(shortName, replica, sub, keys)
+		if err == nil {
+			return expanded, nil
+		}
+		if keys != nil {
+			matches := findByName(keys, shortName)
+			if len(matches) == 0 {
+				return Ref{}, fmt.Errorf("project %q not in catalog", shortName+"/"+replica)
+			}
+			return Ref{}, err
 		}
 		return ref, nil
 	}
 
 	if ref.Domain == "" {
-		// One-segment short project name.
-		return expandShortProject(ref.Project, "", keys)
+		return expandShortProject(ref.Project, "", "", keys)
 	}
 
-	// Two segments from Parse: domain/project. Prefer exact catalog pair;
-	// else treat as shortName/replica when the first segment is a unique name.
 	if keys != nil && hasProject(keys, ref.Domain, ref.Project) {
 		return ref, nil
 	}
 	shortName, replica := ref.Domain, ref.Project
-	expanded, err := expandShortProject(shortName, replica, keys)
+	expanded, err := expandShortProject(shortName, replica, "", keys)
 	if err == nil {
 		return expanded, nil
 	}
-	// Prefer a clear "not in catalog" when exact pair was intended.
 	if keys != nil {
-		// If short name is ambiguous or missing, surface that; if short name
-		// isn't a project name at all, report missing domain/project.
 		matches := findByName(keys, shortName)
 		if len(matches) == 0 {
 			return Ref{}, fmt.Errorf("project %q not in catalog", shortName+"/"+replica)
@@ -177,13 +222,18 @@ func Expand(input string, keys []ProjectKey) (Ref, error) {
 	return ref, nil
 }
 
-func expandShortProject(name, replica string, keys []ProjectKey) (Ref, error) {
+func expandShortProject(name, replica, subproject string, keys []ProjectKey) (Ref, error) {
 	matches := findByName(keys, name)
 	switch len(matches) {
 	case 0:
 		return Ref{}, fmt.Errorf("project %q not in catalog", name)
 	case 1:
-		return Ref{Domain: matches[0].Domain, Project: matches[0].Name, Replica: replica}, nil
+		return Ref{
+			Domain:     matches[0].Domain,
+			Project:    matches[0].Name,
+			Replica:    replica,
+			Subproject: subproject,
+		}, nil
 	default:
 		cands := make([]string, 0, len(matches))
 		for _, m := range matches {

@@ -20,6 +20,21 @@ func ProjectRefFrom(domain, name string) ProjectRef {
 	}
 }
 
+// SubprojectRefFrom returns canonical subproject identity (ADR 026).
+func SubprojectRefFrom(domain, name, replica, subproject string) SubprojectRef {
+	domain = strings.TrimSpace(domain)
+	name = strings.TrimSpace(name)
+	replica = strings.TrimSpace(replica)
+	subproject = strings.TrimSpace(subproject)
+	return SubprojectRef{
+		URI:        id.SubprojectURI(domain, name, replica, subproject),
+		Domain:     domain,
+		Name:       name,
+		Replica:    replica,
+		Subproject: subproject,
+	}
+}
+
 // ReplicaRefFrom returns canonical replica identity.
 func ReplicaRefFrom(domain, name, replica string) ReplicaRef {
 	domain = strings.TrimSpace(domain)
@@ -222,10 +237,19 @@ func NewDirContext() DirContext {
 // NewLocationIndex returns a LocationIndex with TypeMeta fields set and empty slices.
 func NewLocationIndex() LocationIndex {
 	return LocationIndex{
+		APIVersion:  APIVersion,
+		Kind:        KindLocationIndex,
+		Projects:    []ProjectInfo{},
+		Replicas:    []ReplicaInfo{},
+		Subprojects: []SubprojectInfo{},
+	}
+}
+
+// NewSubprojectInfo returns a SubprojectInfo with TypeMeta fields set.
+func NewSubprojectInfo() SubprojectInfo {
+	return SubprojectInfo{
 		APIVersion: APIVersion,
-		Kind:       KindLocationIndex,
-		Projects:   []ProjectInfo{},
-		Replicas:   []ReplicaInfo{},
+		Kind:       KindSubprojectInfo,
 	}
 }
 

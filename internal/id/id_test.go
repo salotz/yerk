@@ -44,7 +44,7 @@ func TestParseErrors(t *testing.T) {
 		"/personal/wumpus",
 		"personal/wumpus/",
 		"personal//wumpus",
-		"a/b/c/d",
+		"a/b/c/d/e@",
 		"has space/x",
 		"yerk://",
 		"yerk:///personal/wumpus",
@@ -125,6 +125,30 @@ func TestExpandUniqueAndAmbiguous(t *testing.T) {
 	}
 	if ref.URI() != "yerk://personal/yerk/main" || ref.Replica != "main" {
 		t.Fatalf("short+replica: %+v", ref)
+	}
+
+	ref, err = id.Expand("yerk/main/alpha", keys)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ref.URI() != "yerk://personal/yerk/main/alpha" || !ref.IsSubproject() {
+		t.Fatalf("short+replica+sub: %+v", ref)
+	}
+
+	ref, err = id.Expand("yerk/main/alpha/green", keys)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ref.URI() != "yerk://personal/yerk/main/alpha/green" || ref.Subproject != "alpha/green" {
+		t.Fatalf("short nested sub: %+v", ref)
+	}
+
+	ref, err = id.Parse("yerk://personal/yerk/main/alpha/green")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ref.URI() != "yerk://personal/yerk/main/alpha/green" || ref.Subproject != "alpha/green" {
+		t.Fatalf("parse nested: %+v", ref)
 	}
 
 	// Ambiguous short + replica still errors.

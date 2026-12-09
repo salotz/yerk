@@ -24,6 +24,7 @@ const FallbackReplica = "main"
 // Resolver resolves paths and default replica names using effective placement.
 type Resolver struct {
 	Cfg    config.Config
+	Cat    config.Catalog   // catalog-wide sentinels; zero value → hardcoded default
 	Layout workspace.Layout // host-default layout; per-project layout via layoutFor
 	Git    gitcmd.Runner
 	// Warn is where placement / deprecation warnings go (default stderr).

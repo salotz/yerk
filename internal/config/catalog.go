@@ -9,6 +9,7 @@ import (
 	"github.com/pelletier/go-toml/v2"
 
 	"github.com/salotz/yerk/internal/id"
+	"github.com/salotz/yerk/internal/subproject"
 )
 
 // Catalog is the host-global project registry.
@@ -16,8 +17,18 @@ type Catalog struct {
 	// Tags is the closed vocabulary of labels projects may use (ADR 010).
 	// Declared at the top of catalog.toml; project tags must be members.
 	Tags []string `toml:"tags,omitempty"`
+	// Subproject is catalog-wide in-tree marker scanning (filenames only).
+	// Omitted table or omitted sentinels key → hardcoded default.
+	// sentinels = [] → scan nothing. Explicit list replaces the default.
+	Subproject *CatalogSubproject `toml:"subproject,omitempty"`
 	// Projects is the registered project list.
 	Projects []Project `toml:"projects"`
+}
+
+// CatalogSubproject is the optional catalog.toml [subproject] table.
+type CatalogSubproject struct {
+	// Sentinels is a pointer so omitted vs empty array are distinct.
+	Sentinels *[]string `toml:"sentinels"`
 }
 
 // Project is one registered software project.
@@ -58,6 +69,35 @@ func EmptyCatalog() Catalog {
 	return Catalog{Projects: nil}
 }
 
+// EffectiveSentinels is the marker basenames to scan in live replicas.
+//
+//	[subproject] omitted, or sentinels key omitted → hardcoded default
+//	sentinels = []                                 → none (no subprojects)
+//	sentinels = ["…"]                              → those names only (replace)
+func (c Catalog) EffectiveSentinels() []string {
+	if c.Subproject == nil || c.Subproject.Sentinels == nil {
+		return []string{subproject.DefaultSentinel}
+	}
+	return normalizeSentinelNames(*c.Subproject.Sentinels)
+}
+
+func normalizeSentinelNames(in []string) []string {
+	seen := make(map[string]struct{}, len(in))
+	out := make([]string, 0, len(in))
+	for _, raw := range in {
+		s := strings.TrimSpace(raw)
+		if s == "" || strings.ContainsAny(s, `/\`) {
+			continue
+		}
+		if _, ok := seen[s]; ok {
+			continue
+		}
+		seen[s] = struct{}{}
+		out = append(out, s)
+	}
+	return out
+}
+
 // LoadCatalog reads catalog.toml if present, else returns an empty catalog.
 // Non-empty catalogs are validated (declared tags; project tags ⊆ declared).
 // Legacy project `path` fields are rejected (host paths belong in config.toml
@@ -67,27 +107,32 @@ func LoadCatalog() (Catalog, error) {
 	if err != nil {
 		return EmptyCatalog(), err
 	}
+	cat, err := loadCatalogFile(path, true)
+	if err != nil {
+		return EmptyCatalog(), err
+	}
+	if err := cat.Validate(); err != nil {
+		return EmptyCatalog(), fmt.Errorf("catalog %s: %w", path, err)
+	}
+	return cat, nil
+}
 
+func loadCatalogFile(path string, missingOK bool) (Catalog, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
+		if missingOK && errors.Is(err, os.ErrNotExist) {
 			return EmptyCatalog(), nil
 		}
 		return EmptyCatalog(), fmt.Errorf("read catalog %s: %w", path, err)
 	}
-
 	if err := rejectLegacyProjectPaths(data); err != nil {
 		return EmptyCatalog(), fmt.Errorf("catalog %s: %w", path, err)
 	}
-
 	var cat Catalog
 	if err := toml.Unmarshal(data, &cat); err != nil {
 		return EmptyCatalog(), fmt.Errorf("parse catalog %s: %w", path, err)
 	}
 	if err := applyCatalogStyleSpecs(data, &cat); err != nil {
-		return EmptyCatalog(), fmt.Errorf("catalog %s: %w", path, err)
-	}
-	if err := cat.Validate(); err != nil {
 		return EmptyCatalog(), fmt.Errorf("catalog %s: %w", path, err)
 	}
 	return cat, nil

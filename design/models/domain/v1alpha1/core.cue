@@ -11,27 +11,33 @@ _identityPattern: "[A-Za-z0-9._-]+"
 
 #IdentitySegment: string & =~"^\(_identityPattern)$"
 
-#ProjectDomain: #IdentitySegment
-#ProjectName:   #IdentitySegment
-#ReplicaName:   #IdentitySegment
+#ProjectDomain:  #IdentitySegment
+#ProjectName:    #IdentitySegment
+#ReplicaName:    #IdentitySegment
+#SubprojectName: #IdentitySegment
+#SubprojectPath: string & =~"^\(_identityPattern)(/\(_identityPattern))*$"
 
 // Closed-vocabulary member (ADR 010). Same charset as identifier segments.
 #Tag: #IdentitySegment
 
 // Canonical URIs (ADR 012). Not url.#AbsoluteURL: scheme and segments are product grammar.
-_projectURIPattern: "yerk://\(_identityPattern)/\(_identityPattern)"
-_replicaURIPattern: "\(_projectURIPattern)/\(_identityPattern)"
+_projectURIPattern:     "yerk://\(_identityPattern)/\(_identityPattern)"
+_replicaURIPattern:     "\(_projectURIPattern)/\(_identityPattern)"
+_subprojectURIPattern:  "\(_replicaURIPattern)/\(_identityPattern)(/\(_identityPattern))*"
 
-#ProjectURI: string & =~"^\(_projectURIPattern)$"
-#ReplicaURI: string & =~"^\(_replicaURIPattern)$"
-#YerkURI:    #ProjectURI | #ReplicaURI
+#ProjectURI:    string & =~"^\(_projectURIPattern)$"
+#ReplicaURI:    string & =~"^\(_replicaURIPattern)$"
+#SubprojectURI: string & =~"^\(_subprojectURIPattern)$"
+#YerkURI:       #ProjectURI | #ReplicaURI | #SubprojectURI
 
 // Bare IDs (no scheme).
-_projectIDPattern: "\(_identityPattern)/\(_identityPattern)"
-_replicaIDPattern: "\(_projectIDPattern)/\(_identityPattern)"
+_projectIDPattern:     "\(_identityPattern)/\(_identityPattern)"
+_replicaIDPattern:     "\(_projectIDPattern)/\(_identityPattern)"
+_subprojectIDPattern:  "\(_replicaIDPattern)/\(_identityPattern)(/\(_identityPattern))*"
 
-#ProjectID: string & =~"^\(_projectIDPattern)$"
-#ReplicaID: string & =~"^\(_replicaIDPattern)$"
+#ProjectID:    string & =~"^\(_projectIDPattern)$"
+#ReplicaID:    string & =~"^\(_replicaIDPattern)$"
+#SubprojectID: string & =~"^\(_subprojectIDPattern)$"
 
 // Canonical project identity. URI is determined by domain + name.
 #ProjectRef: {
@@ -47,6 +53,15 @@ _replicaIDPattern: "\(_projectIDPattern)/\(_identityPattern)"
 	name:    #ProjectName
 	replica: #ReplicaName
 	uri:     #ReplicaURI & "yerk://\(domain)/\(name)/\(replica)"
+}
+
+// Canonical subproject identity (ADR 026). Does not embed #ReplicaRef (uri clash).
+#SubprojectRef: {
+	domain:     #ProjectDomain
+	name:       #ProjectName
+	replica:    #ReplicaName
+	subproject: #SubprojectPath
+	uri:        #SubprojectURI & "yerk://\(domain)/\(name)/\(replica)/\(subproject)"
 }
 
 // CLI/input forms that denote a project (ADR 012). Not a filesystem path.
@@ -85,6 +100,14 @@ _examples: {
 		domain:  "personal"
 		name:    "yerk"
 		replica: "main"
+	}
+	suri: #SubprojectURI & "yerk://personal/yerk/main/alpha/green"
+	sid:  #SubprojectID & "personal/yerk/main/alpha/green"
+	subprojectRef: #SubprojectRef & {
+		domain:     "personal"
+		name:       "yerk"
+		replica:    "main"
+		subproject: "alpha/green"
 	}
 	selectorName:    #ProjectSelector & "yerk"
 	selectorID:      #ProjectSelector & "personal/yerk"

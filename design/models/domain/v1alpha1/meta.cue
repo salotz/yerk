@@ -24,6 +24,7 @@ import rfc039 "salotz.info/rfcs/039_schema-versioning:schemas"
 	"ProjectInfo" |
 	"ReplicaInfo" |
 	"LocationIndex" |
+	"SubprojectInfo" |
 	"ConfigResolve" |
 	"ToolConfig"
 

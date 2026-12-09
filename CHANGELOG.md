@@ -11,9 +11,17 @@ Audience is end users.
 
 ### Improvements
 
+- Packslip signer pin lives in `.config/packslip_signer_fingerprint.str` (`mise run packslip:pin`; README `cat`s that file).
+- Subprojects are nested `yerk://` segments after the replica (`domain/project/replica/alpha/green`; ADR 026). Sentinel `.prjx-subproject.str` (name in file contents). Catalog `[subproject].sentinels`: omit → default, `[]` → none, list replaces. `yerk get`, `lookup`, `path --all`, `project subprojects`, and `replica subprojects`.
+
+## [0.1.2] - 2026-12-08
+
+JSON/YAML resources follow the CUE domain model (`yerk/v1alpha1`); path and lookup can run over many locations in one process.
+
+### Improvements
+
 - `yerk path --all` dumps every catalog workspace and live replica path in one process (`LocationIndex` with `--output json|yaml`).
 - `yerk lookup` accepts many paths (args or `-` stdin); mixed misses fail the command.
-- Packslip signer pin lives in `.config/packslip_signer_fingerprint.str` (`mise run packslip:pin`; README `cat`s that file).
 
 ### Breakages
 
@@ -46,6 +54,7 @@ First tagged release.
 - `--output json|yaml|table` on `get`, `lookup`, `status`, `context`, and `config resolve`.
 - GitHub Release plus packslip-signed linux/x64 archive.
 
-[Unreleased]: https://github.com/salotz/yerk/compare/v0.0.2...HEAD
+[Unreleased]: https://github.com/salotz/yerk/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/salotz/yerk/compare/v0.0.2...v0.1.2
 [0.0.2]: https://github.com/salotz/yerk/compare/v0.0.1...v0.0.2
 [0.0.1]: https://github.com/salotz/yerk/releases/tag/v0.0.1

@@ -298,31 +298,36 @@ func CatalogPath() (string, error) {
 	return filepath.Join(dir, CatalogFileName), nil
 }
 
-// Load reads tool config.toml if present, else returns Defaults.
-func Load() (Config, error) {
+func loadConfigFile(path string, missingOK bool) (Config, error) {
 	cfg := Defaults()
-
-	path, err := FilePath()
-	if err != nil {
-		return cfg, err
-	}
-
 	data, err := os.ReadFile(path)
 	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return applyEnv(cfg), nil
+		if missingOK && errors.Is(err, os.ErrNotExist) {
+			return cfg, nil
 		}
 		return cfg, fmt.Errorf("read config %s: %w", path, err)
 	}
-
 	if err := toml.Unmarshal(data, &cfg); err != nil {
 		return cfg, fmt.Errorf("parse config %s: %w", path, err)
 	}
 	if err := applyHostStyleSpecs(data, &cfg); err != nil {
 		return cfg, fmt.Errorf("config %s: %w", path, err)
 	}
+	return cfg, nil
+}
+
+// Load reads tool config.toml if present, else returns Defaults.
+func Load() (Config, error) {
+	path, err := FilePath()
+	if err != nil {
+		return Defaults(), err
+	}
+	cfg, err := loadConfigFile(path, true)
+	if err != nil {
+		return Defaults(), err
+	}
 	if err := cfg.ValidateHostProjects(); err != nil {
-		return cfg, fmt.Errorf("config %s: %w", path, err)
+		return Defaults(), fmt.Errorf("config %s: %w", path, err)
 	}
 	return applyEnv(cfg), nil
 }

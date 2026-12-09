@@ -32,6 +32,10 @@ sits on disk. Workspace **style** can change path math; the id does not.
 ```sh
 yerk get personal/yerk              # project info
 yerk get personal/yerk/main         # replica info
+yerk get personal/yerk/main/alpha         # subproject info
+yerk get personal/yerk/main/alpha/green   # nested subproject (name chain)
+yerk project subprojects personal/yerk
+yerk replica subprojects personal/yerk/main
 yerk project get personal/yerk
 yerk replica get personal/yerk main
 ```

@@ -23,7 +23,8 @@ const (
 	KindToolContext   = "ToolContext"
 	KindDirContext    = "DirContext"
 	KindEnvVars       = "EnvVars"
-	KindLocationIndex = "LocationIndex"
+	KindLocationIndex  = "LocationIndex"
+	KindSubprojectInfo = "SubprojectInfo"
 )
 
 // Presence is on-disk presence of an expected path (replica checkout or
@@ -307,11 +308,33 @@ type DirContext struct {
 // LocationIndex is a one-process URI↔path dump (ADR 025).
 // Projects are catalog workspaces; replicas are live checkouts only (no missing default).
 // Reuses ProjectInfo / ReplicaInfo; matchedPath is omitted.
+// Subprojects are in-replica sentinel roots (ADR 026 nested identity).
 type LocationIndex struct {
-	APIVersion string        `json:"apiVersion"`
-	Kind       string        `json:"kind"`
-	Projects   []ProjectInfo `json:"projects"`
-	Replicas   []ReplicaInfo `json:"replicas"`
+	APIVersion  string           `json:"apiVersion"`
+	Kind        string           `json:"kind"`
+	Projects    []ProjectInfo    `json:"projects"`
+	Replicas    []ReplicaInfo    `json:"replicas"`
+	Subprojects []SubprojectInfo `json:"subprojects,omitempty"`
+}
+
+// SubprojectRef is canonical subproject identity (ADR 026).
+// URI is yerk://domain/name/replica/subproject. Catalog project is Name.
+type SubprojectRef struct {
+	URI        string `json:"uri"`
+	Domain     string `json:"domain"`
+	Name       string `json:"name"`
+	Replica    string `json:"replica"`
+	Subproject string `json:"subproject"`
+}
+
+// SubprojectInfo is one in-replica subproject root (get/lookup/path index).
+type SubprojectInfo struct {
+	APIVersion string `json:"apiVersion"`
+	Kind       string `json:"kind"`
+	SubprojectRef
+	Checkout
+	Workspace   *Workspace `json:"workspace,omitempty"`
+	MatchedPath string     `json:"matchedPath,omitempty"`
 }
 
 // ProjectStatus is a project-scoped status view (catalog + workspace + replica observations).

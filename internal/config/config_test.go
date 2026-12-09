@@ -504,3 +504,92 @@ func TestCatalogResolve(t *testing.T) {
 		t.Fatalf("qualified: %+v %+v %v", p, ref, err)
 	}
 }
+
+func TestEffectiveSentinelsDefault(t *testing.T) {
+	t.Parallel()
+	got := config.EmptyCatalog().EffectiveSentinels()
+	if len(got) != 1 || got[0] != ".prjx-subproject.str" {
+		t.Fatalf("got %v", got)
+	}
+}
+
+func TestEffectiveSentinelsCatalogTOML(t *testing.T) {
+	cases := []struct {
+		name string
+		body string
+		want []string
+	}{
+		{
+			name: "omit table",
+			body: `
+[[projects]]
+name = "demo"
+domain = "scratch"
+remote = "git@example.com:x/demo.git"
+`,
+			want: []string{".prjx-subproject.str"},
+		},
+		{
+			name: "table without sentinels key",
+			body: `
+[subproject]
+
+[[projects]]
+name = "demo"
+domain = "scratch"
+remote = "git@example.com:x/demo.git"
+`,
+			want: []string{".prjx-subproject.str"},
+		},
+		{
+			name: "empty list disables",
+			body: `
+[subproject]
+sentinels = []
+
+[[projects]]
+name = "demo"
+domain = "scratch"
+remote = "git@example.com:x/demo.git"
+`,
+			want: nil,
+		},
+		{
+			name: "explicit list replaces default",
+			body: `
+[subproject]
+sentinels = [".other-marker"]
+
+[[projects]]
+name = "demo"
+domain = "scratch"
+remote = "git@example.com:x/demo.git"
+`,
+			want: []string{".other-marker"},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			path := filepath.Join(dir, "catalog.toml")
+			if err := os.WriteFile(path, []byte(tc.body), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("YERK__CATALOG", path)
+			t.Setenv("YERK__CONFIG_DIR", dir)
+			cat, err := config.LoadCatalog()
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := cat.EffectiveSentinels()
+			if len(got) != len(tc.want) {
+				t.Fatalf("got %v want %v", got, tc.want)
+			}
+			for i := range tc.want {
+				if got[i] != tc.want[i] {
+					t.Fatalf("got %v want %v", got, tc.want)
+				}
+			}
+		})
+	}
+}

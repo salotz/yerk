@@ -143,6 +143,24 @@ mise run models:vet     # CUE domain types under design/models
 mise run models:fmt
 ```
 
+## Scratch test project
+
+Isolated one-project host (does not merge into `~/.config/yerk`):
+
+```sh
+mise run scratch-project                 # default ~/scratch/yerk-test-project
+# mise run scratch-project -- --force    # replace
+. ~/scratch/yerk-test-project/.yerk-host/env
+yerk catalog show
+yerk path --all
+yerk lookup ~/scratch/yerk-test-project/main/components/alpha --output json
+```
+
+The env sets `YERK__CONFIG_DIR` (and a scratch `YERK__STATE_DIR`) and unsets
+`YERK__CONFIG` / `YERK__CATALOG` so only that one project is visible.
+Prototype sentinel: `.prjx-subproject.str` (name in the file). Nested example:
+`components/alpha/libs/green` → `yerk://scratch/yerk-test-project/main/alpha/green`.
+
 ## Config while developing
 
 ```sh
@@ -261,6 +279,7 @@ mise run build
 | `internal/presence` | disk presence |
 | `internal/gitcmd` | git adapter |
 | `internal/project` | resolve / status |
+| `internal/subproject` | in-replica sentinel scan (prototype) |
 | `internal/version` | build stamps |
 | `.appinfo/meta.toml` | static product + env declarations (RFC 030/031) |
 | `examples/` | portable config/catalog samples (ADR 007) |

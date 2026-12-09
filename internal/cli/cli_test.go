@@ -1775,3 +1775,137 @@ default_replica = "main"
 		t.Fatalf("stdin lookup:\n%s", out.String())
 	}
 }
+
+func TestPathAllAndLookupSubproject(t *testing.T) {
+	dir := t.TempDir()
+	ws := filepath.Join(dir, "devel", "demo")
+	main := filepath.Join(ws, "main")
+	alpha := filepath.Join(main, "components", "alpha")
+	green := filepath.Join(alpha, "libs", "green")
+	if err := os.MkdirAll(filepath.Join(main, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(green, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(alpha, ".prjx-subproject.str"), []byte("alpha\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(green, ".prjx-subproject.str"), []byte("green\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	writeHostConfig(t, dir, `[workspace]
+style = "workspace-dir"
+
+[[projects]]
+name = "demo"
+domain = "scratch"
+path = "`+ws+`"
+`, `
+tags = ["scratch"]
+
+[[projects]]
+name = "demo"
+domain = "scratch"
+remote = "git@example.com:x/demo.git"
+default_replica = "main"
+tags = ["scratch"]
+`)
+	setYerkHostEnv(t, dir)
+
+	var out, errBuf bytes.Buffer
+	streams := cli.IO{Out: &out, Err: &errBuf}
+	if err := cli.Execute(context.Background(), streams, []string{"path", "--all"}); err != nil {
+		t.Fatalf("path --all: %v\n%s", err, errBuf.String())
+	}
+	s := out.String()
+	if !strings.Contains(s, "alpha") || !strings.Contains(s, alpha) {
+		t.Fatalf("path --all missing subproject:\n%s", s)
+	}
+	if !strings.Contains(s, "yerk://scratch/demo/main/alpha/green") || !strings.Contains(s, green) {
+		t.Fatalf("path --all missing nested subproject:\n%s", s)
+	}
+
+	out.Reset()
+	errBuf.Reset()
+	if err := cli.Execute(context.Background(), streams, []string{"path", "--all", "--output", "json"}); err != nil {
+		t.Fatalf("json: %v\n%s", err, errBuf.String())
+	}
+	js := out.String()
+	if !strings.Contains(js, `"kind": "SubprojectInfo"`) && !strings.Contains(js, `"kind":"SubprojectInfo"`) {
+		t.Fatalf("want SubprojectInfo:\n%s", js)
+	}
+
+	out.Reset()
+	deep := filepath.Join(alpha, "src")
+	if err := os.MkdirAll(deep, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := cli.Execute(context.Background(), streams, []string{"lookup", deep, "--output", "json"}); err != nil {
+		t.Fatalf("lookup: %v\n%s", err, errBuf.String())
+	}
+	lu := out.String()
+	if !strings.Contains(lu, `"kind": "SubprojectInfo"`) && !strings.Contains(lu, `"kind":"SubprojectInfo"`) {
+		t.Fatalf("lookup SubprojectInfo:\n%s", lu)
+	}
+	if !strings.Contains(lu, `"subproject": "alpha"`) && !strings.Contains(lu, `"subproject":"alpha"`) {
+		t.Fatalf("lookup subproject field:\n%s", lu)
+	}
+
+	out.Reset()
+	if err := cli.Execute(context.Background(), streams, []string{"get", "scratch/demo/main/alpha"}); err != nil {
+		t.Fatalf("get: %v\n%s", err, errBuf.String())
+	}
+	if !strings.Contains(out.String(), "SubprojectInfo") || !strings.Contains(out.String(), "alpha") {
+		t.Fatalf("get subproject:\n%s", out.String())
+	}
+
+	out.Reset()
+	if err := cli.Execute(context.Background(), streams, []string{"project", "subprojects", "scratch/demo"}); err != nil {
+		t.Fatalf("project subprojects: %v\n%s", err, errBuf.String())
+	}
+	if !strings.Contains(out.String(), "yerk://scratch/demo/main/alpha") {
+		t.Fatalf("list:\n%s", out.String())
+	}
+	if !strings.Contains(out.String(), "yerk://scratch/demo/main/alpha/green") {
+		t.Fatalf("list nested:\n%s", out.String())
+	}
+
+	out.Reset()
+	if err := cli.Execute(context.Background(), streams, []string{"replica", "subprojects", "scratch/demo/main"}); err != nil {
+		t.Fatalf("replica subprojects: %v\n%s", err, errBuf.String())
+	}
+	if !strings.Contains(out.String(), "yerk://scratch/demo/main/alpha") {
+		t.Fatalf("replica list:\n%s", out.String())
+	}
+
+	out.Reset()
+	if err := cli.Execute(context.Background(), streams, []string{"path", "scratch/demo/main/alpha/green"}); err != nil {
+		t.Fatalf("path nested: %v\n%s", err, errBuf.String())
+	}
+	if !strings.Contains(out.String(), green) {
+		t.Fatalf("path nested:\n%s", out.String())
+	}
+
+	out.Reset()
+	if err := cli.Execute(context.Background(), streams, []string{"get", "scratch/demo/main/alpha/green"}); err != nil {
+		t.Fatalf("get nested: %v\n%s", err, errBuf.String())
+	}
+	if !strings.Contains(out.String(), "alpha/green") {
+		t.Fatalf("get nested subproject:\n%s", out.String())
+	}
+
+	out.Reset()
+	errBuf.Reset()
+	greenDeep := filepath.Join(green, "src")
+	if err := os.MkdirAll(greenDeep, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := cli.Execute(context.Background(), streams, []string{"lookup", greenDeep, "--output", "json"}); err != nil {
+		t.Fatalf("lookup nested: %v\n%s", err, errBuf.String())
+	}
+	nlu := out.String()
+	if !strings.Contains(nlu, `"subproject": "alpha/green"`) && !strings.Contains(nlu, `"subproject":"alpha/green"`) {
+		t.Fatalf("lookup nested field:\n%s", nlu)
+	}
+}

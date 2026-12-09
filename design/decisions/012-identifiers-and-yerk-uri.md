@@ -40,8 +40,9 @@ carry the canonical URI once identity is defined.
 domain      = 1*segment
 project     = 1*segment
 replica     = 1*segment          ; optional third path segment
+subproject  = 1*segment *( "/" segment )  ; after replica; nested (ADR 026)
 segment     = 1*( ALPHA / DIGIT / "-" / "_" / "." )
-bare        = domain "/" project [ "/" replica ]
+bare        = domain "/" project [ "/" replica [ "/" subproject ] ]
 uri         = "yerk://" bare
 ```
 
@@ -49,7 +50,10 @@ uri         = "yerk://" bare
 - Leading/trailing `/` rejected on bare form.
 - Case-sensitive match against catalog (no case folding).
 - Forbidden in segments (v1): whitespace, `?`, `#`, `@`, `\`, and path
-  separators other than the structural `/` between domain/project/replica.
+  separators other than the structural `/` between domain/project/replica
+  and nested subproject segments (ADR 026).
+- `yerk://` is **identity** of project, replica, or subproject. It is not a
+  file locator (no query, fragment, or file-path tail).
 
 ### Catalog identity
 

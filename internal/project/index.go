@@ -8,8 +8,10 @@ import (
 
 	"github.com/salotz/yerk/internal/api"
 	"github.com/salotz/yerk/internal/config"
+	"github.com/salotz/yerk/internal/id"
 	"github.com/salotz/yerk/internal/placement"
 	"github.com/salotz/yerk/internal/presence"
+	"github.com/salotz/yerk/internal/subproject"
 	"github.com/salotz/yerk/internal/workspace"
 )
 
@@ -27,6 +29,7 @@ type indexEntry struct {
 	eff     placement.Effective
 	project api.ProjectInfo
 	live    []api.ReplicaInfo
+	subs    []api.SubprojectInfo
 }
 
 // BuildIndex resolves placement once per project and records workspace + live
@@ -39,6 +42,7 @@ func (r Resolver) BuildIndex(projects []config.Project) (Index, error) {
 
 	projectsOut := make([]api.ProjectInfo, 0, len(projects))
 	replicasOut := make([]api.ReplicaInfo, 0)
+	subprojectsOut := make([]api.SubprojectInfo, 0)
 	entries := make([]indexEntry, 0, len(projects))
 
 	for _, p := range projects {
@@ -70,6 +74,8 @@ func (r Resolver) BuildIndex(projects []config.Project) (Index, error) {
 		sort.Strings(liveNames)
 
 		live := make([]api.ReplicaInfo, 0, len(liveNames))
+		subs := make([]api.SubprojectInfo, 0)
+		sentinels := r.Cat.EffectiveSentinels()
 		for _, name := range liveNames {
 			ri, err := replicaInfoFrom(p, name, layout, ws, eff)
 			if err != nil {
@@ -78,6 +84,25 @@ func (r Resolver) BuildIndex(projects []config.Project) (Index, error) {
 			}
 			live = append(live, ri)
 			replicasOut = append(replicasOut, ri)
+			if ri.Presence != api.PresencePresent {
+				continue
+			}
+			hits, err := subproject.Scan(ri.Path, sentinels)
+			if err != nil {
+				r.warnf("warning: %s: subproject scan %s: %v\n", p.ID(), name, err)
+				continue
+			}
+			for _, h := range hits {
+				si := api.NewSubprojectInfo()
+				si.SubprojectRef = api.SubprojectRefFrom(p.Domain, p.Name, name, h.Name)
+				si.Checkout = api.Checkout{
+					Path:     h.Path,
+					Presence: api.PresenceFrom(presence.Classify(h.Path)),
+				}
+				si.Workspace = ri.Workspace
+				subs = append(subs, si)
+				subprojectsOut = append(subprojectsOut, si)
+			}
 		}
 
 		projectsOut = append(projectsOut, pi)
@@ -88,11 +113,13 @@ func (r Resolver) BuildIndex(projects []config.Project) (Index, error) {
 			eff:     eff,
 			project: pi,
 			live:    live,
+			subs:    subs,
 		})
 	}
 
 	idx.Resource.Projects = projectsOut
 	idx.Resource.Replicas = replicasOut
+	idx.Resource.Subprojects = subprojectsOut
 	idx.entries = entries
 	return idx, nil
 }
@@ -198,6 +225,13 @@ func (idx Index) Lookup(path string, kind LookupKind) (LookupResult, error) {
 	}
 
 	if best.replica != "" && kind != LookupProject {
+		if kind != LookupReplica {
+			if sub := best.e.subprojectAt(abs); sub != nil {
+				out := *sub
+				out.MatchedPath = abs
+				return LookupResult{Subproject: &out}, nil
+			}
+		}
 		info, err := best.e.replicaInfo(best.replica)
 		if err != nil {
 			return LookupResult{}, err
@@ -209,6 +243,59 @@ func (idx Index) Lookup(path string, kind LookupKind) (LookupResult, error) {
 	info := best.e.project
 	info.MatchedPath = abs
 	return LookupResult{Project: &info}, nil
+}
+
+func (e *indexEntry) subprojectAt(abs string) *api.SubprojectInfo {
+	var best *api.SubprojectInfo
+	for i := range e.subs {
+		s := &e.subs[i]
+		if !pathUnderOrEqual(abs, s.Path) {
+			continue
+		}
+		if best == nil || len(s.Path) > len(best.Path) {
+			best = s
+		}
+	}
+	return best
+}
+
+// SubprojectInfo returns one named subproject in a replica (ADR 026).
+func (r Resolver) SubprojectInfo(p config.Project, replica, name string) (api.SubprojectInfo, error) {
+	replica = strings.TrimSpace(replica)
+	name = strings.TrimSpace(name)
+	if replica == "" || name == "" {
+		return api.SubprojectInfo{}, fmt.Errorf("%s: replica and subproject required", p.ID())
+	}
+	idx, err := r.BuildIndex([]config.Project{p})
+	if err != nil {
+		return api.SubprojectInfo{}, err
+	}
+	for i := range idx.Resource.Subprojects {
+		s := idx.Resource.Subprojects[i]
+		if s.Replica == replica && s.Subproject == name {
+			return s, nil
+		}
+	}
+	return api.SubprojectInfo{}, fmt.Errorf("subproject %q not found in %s", name, id.ReplicaURI(p.Domain, p.Name, replica))
+}
+
+// ListSubprojects returns sentinel hits. Empty replica lists every live replica.
+func (r Resolver) ListSubprojects(p config.Project, replica string) ([]api.SubprojectInfo, error) {
+	replica = strings.TrimSpace(replica)
+	idx, err := r.BuildIndex([]config.Project{p})
+	if err != nil {
+		return nil, err
+	}
+	if replica == "" {
+		return idx.Resource.Subprojects, nil
+	}
+	var out []api.SubprojectInfo
+	for _, s := range idx.Resource.Subprojects {
+		if s.Replica == replica {
+			out = append(out, s)
+		}
+	}
+	return out, nil
 }
 
 func (e *indexEntry) replicaInfo(name string) (api.ReplicaInfo, error) {

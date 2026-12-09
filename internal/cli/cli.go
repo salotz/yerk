@@ -360,9 +360,11 @@ replica (workspace-dir: <workspace>/<replica>).
 Default replica is not implied for identity: pass the distinguisher explicitly.
 
 --all dumps the full catalog path index in one process (ADR 025): each
-project workspace and each live replica checkout (missing defaults omitted).
-Human output is a URI/path/presence table. Pass --output json|yaml for a
-LocationIndex resource. --output is only valid with --all.
+project workspace and each live replica checkout (missing defaults omitted),
+plus in-replica subproject sentinel roots (prototype .prjx-subproject.str).
+Human output is a URI/path/presence table (nested subproject URI after replica).
+Pass --output json|yaml for a LocationIndex
+resource. --output is only valid with --all.
 Single-id path stays one path line (no structured output).`, "path"),
 		Args: cobra.MaximumNArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -391,6 +393,7 @@ Single-id path stays one path line (no structured output).`, "path"),
 			if err != nil {
 				return err
 			}
+			res.Cat = cat
 			res.Warn = streams.Err
 
 			if all {
@@ -409,9 +412,14 @@ Single-id path stays one path line (no structured output).`, "path"),
 				return err
 			}
 			var path string
-			if ref.IsReplica() {
+			switch {
+			case ref.IsSubproject():
+				info, err2 := res.SubprojectInfo(p, ref.Replica, ref.Subproject)
+				err = err2
+				path = info.Path
+			case ref.IsReplica():
 				path, err = res.ReplicaPath(p, ref.Replica)
-			} else {
+			default:
 				path, err = res.WorkspacePath(p)
 			}
 			if err != nil {
@@ -430,12 +438,13 @@ func newGetCmd(streams IO) *cobra.Command {
 	var output string
 	cmd := &cobra.Command{
 		Use:   "get <id>",
-		Short: "Show project or replica info by identifier",
-		Long: withEnv(`Read one project or replica resource by identifier (ADR 015).
+		Short: "Show project, replica, or subproject info by identifier",
+		Long: withEnv(`Read one project, replica, or subproject resource by identifier (ADR 015/026).
 
   yerk get <project-id>                 → project info (not default replica)
   yerk get <project-id>/<replica>       → replica info
-  yerk get yerk://domain/name[/replica]
+  yerk get <project-id>/<replica>/<sub> → subproject info (nested path ok)
+  yerk get yerk://domain/name[/replica[/sub…]]
 
 Id forms: short unique name, domain/name, or yerk://… (ADR 012). A project id
 never auto-expands to the main replica.
@@ -457,6 +466,13 @@ See also: yerk project get, yerk replica get, yerk lookup.`, "get"),
 			p, ref, err := resolveProjectArgs(cat, args)
 			if err != nil {
 				return err
+			}
+			if ref.IsSubproject() {
+				info, err := res.SubprojectInfo(p, ref.Replica, ref.Subproject)
+				if err != nil {
+					return err
+				}
+				return printSubprojectInfo(streams.Out, info, output)
 			}
 			if ref.IsReplica() {
 				info, err := res.ReplicaInfo(p, ref.Replica)
@@ -536,6 +552,7 @@ Universal forms: yerk get, yerk lookup.`, "project"),
 	}
 	root.AddCommand(newProjectGetCmd(streams))
 	root.AddCommand(newProjectLookupCmd(streams))
+	root.AddCommand(newProjectSubprojectsCmd(streams))
 	return root
 }
 
@@ -563,8 +580,8 @@ Rejects replica ids; use yerk replica get or yerk get <id>/<replica>.`, "project
 			if err != nil {
 				return err
 			}
-			if ref.IsReplica() {
-				return fmt.Errorf("project get: %q includes a replica; use yerk replica get or yerk get", args[0])
+			if ref.IsSubproject() || ref.IsReplica() {
+				return fmt.Errorf("project get: %q is not a project id; use yerk get", args[0])
 			}
 			info, err := res.ProjectInfo(p)
 			if err != nil {
@@ -605,6 +622,43 @@ Paths under a replica still resolve to the owning project.`, "project lookup"),
 	return cmd
 }
 
+func newProjectSubprojectsCmd(streams IO) *cobra.Command {
+	var output string
+	cmd := &cobra.Command{
+		Use:   "subprojects <project-id>",
+		Short: "List subproject roots on live replicas",
+		Long: withEnv(`List in-replica subproject sentinels for a project (ADR 026).
+
+  yerk project subprojects scratch/yerk-test-project
+
+Every live replica is scanned. For one replica: yerk replica subprojects.`, "project subprojects"),
+		Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := validateOutputFlag(output); err != nil {
+				return err
+			}
+			_, cat, res, err := loadResolver(streams)
+			if err != nil {
+				return err
+			}
+			p, ref, err := resolveProjectArgs(cat, args)
+			if err != nil {
+				return err
+			}
+			if ref.IsReplica() || ref.IsSubproject() {
+				return fmt.Errorf("project subprojects: %q is not a project id", args[0])
+			}
+			items, err := res.ListSubprojects(p, "")
+			if err != nil {
+				return err
+			}
+			return printSubprojectList(streams.Out, items, output)
+		},
+	}
+	cmd.Flags().StringVar(&output, "output", "", "Output format: json|yaml|table (default: human table)")
+	return cmd
+}
+
 func newReplicaCmd(streams IO) *cobra.Command {
 	root := &cobra.Command{
 		Use:   "replica",
@@ -623,6 +677,7 @@ Bootstrap from remote: yerk materialize (not create).`, "replica"),
 	}
 	root.AddCommand(newReplicaGetCmd(streams))
 	root.AddCommand(newReplicaLookupCmd(streams))
+	root.AddCommand(newReplicaSubprojectsCmd(streams))
 	root.AddCommand(newReplicaCreateCmd(streams))
 	return root
 }
@@ -716,6 +771,9 @@ Replica distinguisher is required (no default-replica expansion).`, "replica get
 			if err != nil {
 				return err
 			}
+			if ref.IsSubproject() {
+				return fmt.Errorf("replica get: %q includes a subproject; use yerk get", args[0])
+			}
 			if !ref.IsReplica() {
 				return errors.New("replica get: replica distinguisher required (id third segment or second argument)")
 			}
@@ -758,6 +816,47 @@ Errors if the path is only under a project workspace and not under a replica roo
 	return cmd
 }
 
+func newReplicaSubprojectsCmd(streams IO) *cobra.Command {
+	var output string
+	cmd := &cobra.Command{
+		Use:   "subprojects <project-id> [replica]",
+		Short: "List subproject roots in one replica",
+		Long: withEnv(`List in-replica subproject sentinels for one replica (ADR 026).
+
+  yerk replica subprojects scratch/yerk-test-project/main
+  yerk replica subprojects scratch/yerk-test-project main
+
+All live replicas: yerk project subprojects.`, "replica subprojects"),
+		Args: cobra.RangeArgs(1, 2),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := validateOutputFlag(output); err != nil {
+				return err
+			}
+			_, cat, res, err := loadResolver(streams)
+			if err != nil {
+				return err
+			}
+			p, ref, err := resolveProjectArgs(cat, args)
+			if err != nil {
+				return err
+			}
+			if ref.IsSubproject() {
+				return fmt.Errorf("replica subprojects: %q includes a subproject; use yerk get", args[0])
+			}
+			if !ref.IsReplica() {
+				return errors.New("replica subprojects: replica distinguisher required")
+			}
+			items, err := res.ListSubprojects(p, ref.Replica)
+			if err != nil {
+				return err
+			}
+			return printSubprojectList(streams.Out, items, output)
+		},
+	}
+	cmd.Flags().StringVar(&output, "output", "", "Output format: json|yaml|table (default: human table)")
+	return cmd
+}
+
 // loadResolver loads host config + catalog and builds a Resolver (stderr warnings).
 func loadResolver(streams IO) (config.Config, config.Catalog, project.Resolver, error) {
 	cfg, err := config.Load()
@@ -772,6 +871,7 @@ func loadResolver(streams IO) (config.Config, config.Catalog, project.Resolver, 
 	if err != nil {
 		return config.Config{}, config.Catalog{}, project.Resolver{}, err
 	}
+	res.Cat = cat
 	res.Warn = streams.Err
 	return cfg, cat, res, nil
 }
@@ -880,17 +980,24 @@ func printLocationIndex(w io.Writer, idx api.LocationIndex) error {
 	}
 	tw := tabwriter.NewWriter(w, 0, 4, 2, ' ', 0)
 	fmt.Fprintf(tw, "URI\tPATH\tPRESENCE\n")
-	// Keep catalog order: workspace row, then that project's live replicas.
 	replicasByProject := make(map[string][]api.ReplicaInfo, len(idx.Projects))
 	for _, ri := range idx.Replicas {
 		key := ri.Domain + "/" + ri.Name
 		replicasByProject[key] = append(replicasByProject[key], ri)
+	}
+	subsByReplica := make(map[string][]api.SubprojectInfo, len(idx.Subprojects))
+	for _, s := range idx.Subprojects {
+		key := id.ReplicaURI(s.Domain, s.Name, s.Replica)
+		subsByReplica[key] = append(subsByReplica[key], s)
 	}
 	for _, pi := range idx.Projects {
 		fmt.Fprintf(tw, "%s\t%s\t%s\n", pi.URI, pi.Workspace.Path, dash(string(pi.Workspace.Presence)))
 		key := pi.Domain + "/" + pi.Name
 		for _, ri := range replicasByProject[key] {
 			fmt.Fprintf(tw, "%s\t%s\t%s\n", ri.URI, ri.Path, dash(string(ri.Presence)))
+			for _, s := range subsByReplica[ri.URI] {
+				fmt.Fprintf(tw, "%s\t%s\t%s\n", s.URI, s.Path, dash(string(s.Presence)))
+			}
 		}
 	}
 	return tw.Flush()
@@ -906,6 +1013,10 @@ func printLookupResults(w io.Writer, results []project.LookupResult, output stri
 	if isStructuredOutput(output) {
 		docs := make([]any, 0, len(results))
 		for _, r := range results {
+			if r.Subproject != nil {
+				docs = append(docs, *r.Subproject)
+				continue
+			}
 			if r.Replica != nil {
 				docs = append(docs, *r.Replica)
 				continue
@@ -939,6 +1050,9 @@ func printLookupResult(w io.Writer, result project.LookupResult, output string) 
 		fmt.Fprintln(w, uri)
 		return nil
 	}
+	if result.Subproject != nil {
+		return printSubprojectInfo(w, *result.Subproject, output)
+	}
 	if result.Replica != nil {
 		return printReplicaInfo(w, *result.Replica, output)
 	}
@@ -949,6 +1063,13 @@ func printLookupResult(w io.Writer, result project.LookupResult, output string) 
 }
 
 func lookupResultURI(result project.LookupResult) (string, error) {
+	if result.Subproject != nil {
+		uri := strings.TrimSpace(result.Subproject.URI)
+		if uri == "" {
+			return "", errors.New("lookup: subproject resource missing uri")
+		}
+		return uri, nil
+	}
 	if result.Replica != nil {
 		uri := strings.TrimSpace(result.Replica.URI)
 		if uri == "" {
@@ -1004,6 +1125,46 @@ func printReplicaInfo(w io.Writer, info api.ReplicaInfo, output string) error {
 		fmt.Fprintf(w, "matchedPath:\t%s\n", info.MatchedPath)
 	}
 	return nil
+}
+
+func printSubprojectInfo(w io.Writer, info api.SubprojectInfo, output string) error {
+	if isStructuredOutput(output) {
+		return writeStructured(w, output, info)
+	}
+	fmt.Fprintf(w, "kind:\t%s\n", info.Kind)
+	fmt.Fprintf(w, "uri:\t%s\n", dash(info.URI))
+	fmt.Fprintf(w, "name:\t%s\n", info.Name)
+	fmt.Fprintf(w, "replica:\t%s\n", info.Replica)
+	fmt.Fprintf(w, "subproject:\t%s\n", info.Subproject)
+	fmt.Fprintf(w, "domain:\t%s\n", dash(info.Domain))
+	fmt.Fprintf(w, "path:\t%s\n", info.Path)
+	fmt.Fprintf(w, "presence:\t%s\n", dash(string(info.Presence)))
+	if info.Workspace != nil {
+		printWorkspaceKV(w, "workspace", *info.Workspace)
+	}
+	if info.MatchedPath != "" {
+		fmt.Fprintf(w, "matchedPath:\t%s\n", info.MatchedPath)
+	}
+	return nil
+}
+
+func printSubprojectList(w io.Writer, items []api.SubprojectInfo, output string) error {
+	if isStructuredOutput(output) {
+		if items == nil {
+			items = []api.SubprojectInfo{}
+		}
+		return writeStructured(w, output, items)
+	}
+	if len(items) == 0 {
+		fmt.Fprintln(w, "No subprojects.")
+		return nil
+	}
+	tw := tabwriter.NewWriter(w, 0, 4, 2, ' ', 0)
+	fmt.Fprintf(tw, "URI\tPATH\tPRESENCE\n")
+	for _, s := range items {
+		fmt.Fprintf(tw, "%s\t%s\t%s\n", s.URI, s.Path, dash(string(s.Presence)))
+	}
+	return tw.Flush()
 }
 
 func newWorkspaceCmd(streams IO) *cobra.Command {

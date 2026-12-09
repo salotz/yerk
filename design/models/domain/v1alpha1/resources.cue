@@ -10,6 +10,7 @@ package v1alpha1
 	#ProjectInfo |
 	#ReplicaInfo |
 	#LocationIndex |
+	#SubprojectInfo |
 	#ConfigResolve |
 	#ToolConfig
 

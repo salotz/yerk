@@ -38,6 +38,17 @@ import (
 	matchedPath?: path.#AbsUnixPath
 }
 
+// In-replica subproject root (ADR 026). Cheap: no change/head.
+#SubprojectInfo: {
+	#ResourceMeta
+	kind: "SubprojectInfo"
+	#SubprojectRef
+	#Checkout
+
+	workspace?:   #Workspace
+	matchedPath?: path.#AbsUnixPath
+}
+
 // Bulk URI↔path dump (ADR 025). Live replica rows only; no missing default.
 #LocationIndex: {
 	#ResourceMeta
@@ -45,6 +56,7 @@ import (
 
 	projects: [...#ProjectInfo]
 	replicas: [...#ReplicaInfo]
+	subprojects?: [...#SubprojectInfo]
 }
 
 _examples: {

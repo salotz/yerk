@@ -135,8 +135,9 @@ const (
 
 // LookupResult is the outcome of a path lookup (exactly one info kind set).
 type LookupResult struct {
-	Project *api.ProjectInfo
-	Replica *api.ReplicaInfo
+	Project    *api.ProjectInfo
+	Replica    *api.ReplicaInfo
+	Subproject *api.SubprojectInfo
 }
 
 // LookupPath maps an on-disk path to project or replica info (ADR 015/025).

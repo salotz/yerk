@@ -23,7 +23,7 @@ a second full flag dump.
 | `workspace ensure` | Create project workspace dirs only | project ids, `--all`, `--tag`, or `--domain`; no replica leaf; no git |
 | `materialize` | Materialize replica(s) from remote via git | `materialize <id> [replica]` \| `--all` \| `--tag` \| `--domain`; optional `--replica`; already-present → ok; no `clone` alias |
 | `replica create` | Session spin-out (worktree \| clone method) | `replica create <id> <replica>`; `--method`; main required for worktree; refuse if dest present (ADR 016) |
-| `get` / `project\|replica get` | One-resource info by id | `--output json\|yaml\|table` (ADR 015/019) |
+| `get` / `project\|replica get` | One-resource info by id | project, replica, or nested subproject (ADR 015/026); `--output json\|yaml\|table` |
 | `lookup` / `project\|replica lookup` | Path → `yerk://` URI (default); full resource with `--output json\|yaml` | ADR 015/019 |
 | `context` / `context dir` | Agent dumps (tool or directory) | `--output json\|yaml\|table`; compose lookup + placement + short status (ADR 017) |
 | `config` | Tool config path / show / resolve | `config show` → `ToolConfig`; `config resolve <project-id>` → `ConfigResolve`; `--output json\|yaml\|table`; samples in `examples/` |
@@ -51,4 +51,5 @@ a second full flag dump.
 - [ADR 019](../../design/decisions/019-output-formats.md)
 - [ADR 020](../../design/decisions/020-git-adapter-subprocess.md)
 - [ADR 025](../../design/decisions/025-path-index-and-bulk-path.md)
+- [ADR 026](../../design/decisions/026-subproject-identity.md)
 - [How to dump agent context](../how-to/agent-context.md)

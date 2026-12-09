@@ -13,6 +13,12 @@
 #   replica_method = "worktree"   # or "clone" for yerk replica create
 #
 # Declare the closed tag vocabulary first (ADR 010).
+#
+# Optional catalog-wide subproject markers (contents-as-name):
+#   # omitted [subproject] → hardcoded default (.prjx-subproject.str)
+#   # [subproject]
+#   # sentinels = []                 # disable scanning
+#   # sentinels = [".other-marker"]  # replace default (not a union)
 
 tags = []
 

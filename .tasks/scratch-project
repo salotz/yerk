@@ -152,6 +152,7 @@ git -C "$REPLICA" commit -q -m "scratch: initial tree"
 
 cat >"$CATALOG" <<EOF
 tags = ["scratch"]
+# [subproject] omitted → default .prjx-subproject.str (name in file contents)
 
 [[projects]]
 name = "yerk-test-project"
@@ -188,6 +189,7 @@ echo
 echo "Then:"
 echo "  yerk catalog show"
 echo "  yerk path --all"
-echo "  yerk lookup $REPLICA/components/alpha --output json"
+echo "  yerk lookup $REPLICA/components/alpha --output json
+  yerk get scratch/yerk-test-project/main/alpha/green"
 echo
 echo "(from $ROOT_DIR)"
