@@ -145,6 +145,21 @@ cmd_show() {
 }
 
 cmd_bump() {
+	# mise [tasks.version-bump] `usage` parses CLI into usage_* env vars
+	# and does not append those tokens to argv. Reconstruct when argv is empty.
+	if [ $# -eq 0 ] && [ -n "${usage_part:-}" ]; then
+		set -- "$usage_part"
+		if [ "${usage_tag:-false}" = "true" ]; then
+			set -- "$@" --tag
+		fi
+		if [ "${usage_push:-false}" = "true" ]; then
+			set -- "$@" --push
+		fi
+		if [ "${usage_force:-false}" = "true" ]; then
+			set -- "$@" --force
+		fi
+	fi
+
 	part_raw=${1:-}
 	if [ -z "$part_raw" ]; then
 		usage >&2

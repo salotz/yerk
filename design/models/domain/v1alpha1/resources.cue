@@ -9,6 +9,7 @@ package v1alpha1
 	#ReplicaStatus |
 	#ProjectInfo |
 	#ReplicaInfo |
+	#LocationIndex |
 	#ConfigResolve |
 	#ToolConfig
 
@@ -59,6 +60,12 @@ _examples: {
 		replica:    "main"
 		path:       "/home/salotz/tree/personal/devel/yerk/main"
 		presence:   "present"
+	}
+	asLocationIndex: #Resource & {
+		apiVersion: "yerk/v1alpha1"
+		kind:       "LocationIndex"
+		projects: []
+		replicas: []
 	}
 	asConfigResolve: #Resource & {
 		apiVersion: "yerk/v1alpha1"

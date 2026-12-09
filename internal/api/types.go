@@ -23,6 +23,7 @@ const (
 	KindToolContext   = "ToolContext"
 	KindDirContext    = "DirContext"
 	KindEnvVars       = "EnvVars"
+	KindLocationIndex = "LocationIndex"
 )
 
 // Presence is on-disk presence of an expected path (replica checkout or
@@ -301,6 +302,16 @@ type DirContext struct {
 	Replica      *ReplicaInfo `json:"replica,omitempty"`
 	LiveReplicas []string     `json:"liveReplicas,omitempty"`
 	Notes        []string     `json:"notes,omitempty"`
+}
+
+// LocationIndex is a one-process URI↔path dump (ADR 025).
+// Projects are catalog workspaces; replicas are live checkouts only (no missing default).
+// Reuses ProjectInfo / ReplicaInfo; matchedPath is omitted.
+type LocationIndex struct {
+	APIVersion string        `json:"apiVersion"`
+	Kind       string        `json:"kind"`
+	Projects   []ProjectInfo `json:"projects"`
+	Replicas   []ReplicaInfo `json:"replicas"`
 }
 
 // ProjectStatus is a project-scoped status view (catalog + workspace + replica observations).

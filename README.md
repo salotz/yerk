@@ -117,6 +117,13 @@ Project rows summarize the default replica (presence + change).
 Change probes (git status) run by default;
 use `--presence-only` to skip git.
 
+List every workspace and live replica path in one process (no git):
+
+```sh
+yerk path --all
+yerk path --all --output json
+```
+
 ### 3. Create a session replica (worktree)
 
 ```sh

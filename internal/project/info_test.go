@@ -282,3 +282,157 @@ func TestLookupLongestRootWins(t *testing.T) {
 		t.Fatalf("want inner replica, got %+v", got)
 	}
 }
+
+func TestBuildIndexLiveOnlyOmitsMissingDefault(t *testing.T) {
+	t.Setenv("YERK__STATE_DIR", filepath.Join(t.TempDir(), "state"))
+	root := t.TempDir()
+	ws := filepath.Join(root, "devel", "yerk")
+	feat := filepath.Join(ws, "feat")
+	if err := os.MkdirAll(filepath.Join(feat, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Config{
+		Workspace: config.Workspace{Style: "workspace-dir"},
+		Projects:  hostProjects(root, "personal/yerk", "devel/yerk"),
+	}
+	r, err := project.NewResolver(cfg, fakeGit{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := config.Project{
+		Name: "yerk", Domain: "personal", Remote: "x", DefaultReplica: "main",
+	}
+	idx, err := r.BuildIndex([]config.Project{p})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(idx.Resource.Projects) != 1 {
+		t.Fatalf("projects: %+v", idx.Resource.Projects)
+	}
+	if idx.Resource.Projects[0].Workspace.Path != ws {
+		t.Fatalf("ws %q", idx.Resource.Projects[0].Workspace.Path)
+	}
+	if len(idx.Resource.Replicas) != 1 || idx.Resource.Replicas[0].Replica != "feat" {
+		t.Fatalf("want live feat only, got %+v", idx.Resource.Replicas)
+	}
+}
+
+func TestLookupNameTagsMainOutsideWorkspace(t *testing.T) {
+	t.Setenv("YERK__STATE_DIR", filepath.Join(t.TempDir(), "state"))
+	root := t.TempDir()
+	container := filepath.Join(root, "sessions")
+	main := filepath.Join(root, "home", "dots")
+	feat := filepath.Join(container, "dots__feat")
+	if err := os.MkdirAll(filepath.Join(main, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(feat, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(container, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Config{
+		Workspace: config.Workspace{Style: "name-tags"},
+		Projects: []config.HostProject{{
+			Domain: "personal", Name: "dots", Path: container,
+			WorkspaceStyle: "name-tags",
+			Style: config.StyleSpec{
+				Style:      "name-tags",
+				MainDir:    main,
+				ReplicaDir: container,
+			},
+		}},
+	}
+	r, err := project.NewResolver(cfg, fakeGit{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	projects := []config.Project{{
+		Name: "dots", Domain: "personal", Remote: "x", DefaultReplica: "main",
+		WorkspaceStyle: "name-tags",
+		Style:          config.StyleSpec{Style: "name-tags", MainDir: main, ReplicaDir: container},
+	}}
+
+	got, err := r.LookupPath(projects, filepath.Join(main, "lib"), project.LookupAny)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Replica == nil || got.Replica.Replica != "main" {
+		t.Fatalf("want main replica at outside main_dir: %+v", got)
+	}
+	if got.Replica.Path != main {
+		t.Fatalf("path %q want %q", got.Replica.Path, main)
+	}
+
+	got, err = r.LookupPath(projects, feat, project.LookupAny)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Replica == nil || got.Replica.Replica != "feat" {
+		t.Fatalf("want feat: %+v", got)
+	}
+}
+
+func TestLookupProjectDirReplicaSibling(t *testing.T) {
+	t.Setenv("YERK__STATE_DIR", filepath.Join(t.TempDir(), "state"))
+	root := t.TempDir()
+	ws := filepath.Join(root, "devel", "wumpus")
+	rep := filepath.Join(root, "devel", "wumpus__main")
+	if err := os.MkdirAll(ws, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(rep, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Config{
+		Workspace: config.Workspace{Style: "project-dir"},
+		Projects:  []config.HostProject{{Domain: "personal", Name: "wumpus", Path: ws, WorkspaceStyle: "project-dir"}},
+	}
+	r, err := project.NewResolver(cfg, fakeGit{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	projects := []config.Project{{
+		Name: "wumpus", Domain: "personal", Remote: "x", DefaultReplica: "main",
+		WorkspaceStyle: "project-dir",
+	}}
+	got, err := r.LookupPath(projects, filepath.Join(rep, "src"), project.LookupAny)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Replica == nil || got.Replica.Replica != "main" {
+		t.Fatalf("want project-dir sibling replica: %+v", got)
+	}
+}
+
+func TestLookupPathsAllOrError(t *testing.T) {
+	t.Setenv("YERK__STATE_DIR", filepath.Join(t.TempDir(), "state"))
+	root := t.TempDir()
+	ws := filepath.Join(root, "devel", "yerk")
+	rep := filepath.Join(ws, "main")
+	if err := os.MkdirAll(filepath.Join(rep, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Config{
+		Workspace: config.Workspace{Style: "workspace-dir"},
+		Projects:  hostProjects(root, "personal/yerk", "devel/yerk"),
+	}
+	r, err := project.NewResolver(cfg, fakeGit{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	projects := []config.Project{{Name: "yerk", Domain: "personal", Remote: "x", DefaultReplica: "main"}}
+
+	got, err := r.LookupPaths(projects, []string{rep, ws}, project.LookupAny)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got[0].Replica == nil || got[1].Project == nil {
+		t.Fatalf("batch: %+v", got)
+	}
+
+	if _, err := r.LookupPaths(projects, []string{rep, filepath.Join(root, "nowhere")}, project.LookupAny); err == nil {
+		t.Fatal("mixed hit/miss should error")
+	}
+}

@@ -28,7 +28,7 @@ promise). Package clause is `v1alpha1` in each directory.
 - `placement.cue`: `#PlacementInfo`, `#Workspace`, `#Checkout`, style spec
 - `head.cue`: `#Head` (`#GitHead` | `#PijulHead`)
 - `change.cue`: `#Change` (`#GitChange` today)
-- `info.cue`: `#Replica`, `ProjectInfo`, `ReplicaInfo`
+- `info.cue`: `#Replica`, `ProjectInfo`, `ReplicaInfo`, `LocationIndex`
 - `status.cue`: `#ReplicaObservation`, `#ObservedReplica`, `ReplicaStatus`, `ProjectStatus`
 - `config.cue`: `#ToolConfig` (`#HostWorkspaceDefaults`, `#HostProjectBinding`), `ConfigResolve`
 - `layout.cue`: on-disk layouts (RFC 033 dirshape)

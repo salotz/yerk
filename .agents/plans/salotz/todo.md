@@ -8,6 +8,14 @@ unrelated tracks into a single “mega plan.”
 
 ## In Progress
 
+### batch-path-lookup
+
+One-process path dump + index so Emacs can drop the stale status cache.
+**Shipped:** `yerk path --all` (`LocationIndex`) + batch `yerk lookup`
+(ADR 025). Live replicas only; no tag/domain DSL. **Next:** close-out
+when operator asks (delete folder).
+Plan: [./batch-path-lookup/](./batch-path-lookup/).
+
 ### ci-pipelines
 
 Check workflow shipped (`.github/workflows/ci.yml`). **Next:** confirm remote
@@ -29,7 +37,7 @@ Plan: [./host-local-staging/](./host-local-staging/).
 Make `yerk materialize` the DWIM / declarative replica-ensure verb: worktree
 when main is present; independent clone only behind a hurdle. Incident:
 `materialize … md-next-workflow` cloned LFS instead of worktreeing existing
-`darpa-nodes/main`. **Next:** lock Q1–Q8, then ADR 025.
+`darpa-nodes/main`. **Next:** lock Q1–Q8, then ADR (025 is path-index).
 Plan: [./materialize-dwim/](./materialize-dwim/).
 
 ### install-distribution

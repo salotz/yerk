@@ -69,6 +69,8 @@ shell activation.
   `path`/`resolve`, `get`, `lookup`, `project get|lookup`,
   `replica get|lookup|create`, `workspace ensure`, `materialize`, `config`,
   `context` / `context dir`, `state update`, `catalog`, `envvars`, `version`.
+  `yerk path --all` dumps live workspace+replica paths (`LocationIndex`);
+  `yerk lookup` accepts many paths (ADR 025).
   Project args accept bare
   id / short unique name / `yerk://…` (ADR 012; package `internal/id`).
   `domain` is required on every catalog project. `get` returns project or

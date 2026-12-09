@@ -23,6 +23,7 @@ import rfc039 "salotz.info/rfcs/039_schema-versioning:schemas"
 	"ReplicaStatus" |
 	"ProjectInfo" |
 	"ReplicaInfo" |
+	"LocationIndex" |
 	"ConfigResolve" |
 	"ToolConfig"
 

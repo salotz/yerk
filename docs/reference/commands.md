@@ -50,4 +50,5 @@ a second full flag dump.
 - [ADR 017](../../design/decisions/017-agent-context-dumps.md)
 - [ADR 019](../../design/decisions/019-output-formats.md)
 - [ADR 020](../../design/decisions/020-git-adapter-subprocess.md)
+- [ADR 025](../../design/decisions/025-path-index-and-bulk-path.md)
 - [How to dump agent context](../how-to/agent-context.md)

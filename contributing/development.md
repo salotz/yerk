@@ -78,6 +78,10 @@ git push origin v0.0.1                 # or: … --tag --push
 Without `--tag`, the task only prints current → next. With `--tag` it creates
 an **annotated** tag on `HEAD` (refuses a dirty tree unless `--force`).
 
+The task declares a mise `usage` spec (`mise run version-bump --help`): required
+`part`, optional `--tag` / `--push` / `--force`. Emacs evoke prompts for extra
+CLI args only when that spec is present.
+
 ### Continuous integration (GitHub Actions)
 
 | Workflow | Trigger | Does |

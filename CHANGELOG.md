@@ -9,6 +9,11 @@ Audience is end users.
 
 ## [Unreleased]
 
+### Improvements
+
+- `yerk path --all` dumps every catalog workspace and live replica path in one process (`LocationIndex` with `--output json|yaml`).
+- `yerk lookup` accepts many paths (args or `-` stdin); mixed misses fail the command.
+
 ### Breakages
 
 - Resource `apiVersion` is `yerk/v1alpha1` (RFC 039). JSON/YAML shapes follow the CUE domain model:

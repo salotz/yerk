@@ -1645,3 +1645,133 @@ tags = ["devel"]
 		t.Fatalf("ensure --domain out:\n%s", out.String())
 	}
 }
+
+func TestPathAllAndLookupBatch(t *testing.T) {
+	dir := t.TempDir()
+	yerkWS := filepath.Join(dir, "devel", "yerk")
+	yerkMain := filepath.Join(yerkWS, "main")
+	yerkFeat := filepath.Join(yerkWS, "feat")
+	missingWS := filepath.Join(dir, "devel", "missing-one")
+	if err := os.MkdirAll(filepath.Join(yerkMain, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(yerkFeat, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeHostConfig(t, dir, `[workspace]
+style = "workspace-dir"
+
+[[projects]]
+name = "yerk"
+domain = "personal"
+path = "`+yerkWS+`"
+
+[[projects]]
+name = "missing-one"
+domain = "personal"
+path = "`+missingWS+`"
+`, `
+tags = ["devel"]
+
+[[projects]]
+name = "yerk"
+domain = "personal"
+remote = "git@example.com:salotz/yerk.git"
+default_replica = "main"
+tags = ["devel"]
+
+[[projects]]
+name = "missing-one"
+domain = "personal"
+remote = "git@example.com:x/y.git"
+default_replica = "main"
+`)
+	setYerkHostEnv(t, dir)
+
+	var out, errBuf bytes.Buffer
+	streams := cli.IO{Out: &out, Err: &errBuf}
+
+	if err := cli.Execute(context.Background(), streams, []string{"path", "--all"}); err != nil {
+		t.Fatalf("path --all: %v\n%s", err, errBuf.String())
+	}
+	s := out.String()
+	if !strings.Contains(s, "yerk://personal/yerk") || !strings.Contains(s, yerkWS) {
+		t.Fatalf("path --all workspace:\n%s", s)
+	}
+	if !strings.Contains(s, "yerk://personal/yerk/main") || !strings.Contains(s, yerkMain) {
+		t.Fatalf("path --all main:\n%s", s)
+	}
+	if !strings.Contains(s, "yerk://personal/yerk/feat") {
+		t.Fatalf("path --all feat:\n%s", s)
+	}
+	if strings.Contains(s, "yerk://personal/missing-one/main") {
+		t.Fatalf("missing default must be omitted:\n%s", s)
+	}
+	if !strings.Contains(s, "yerk://personal/missing-one") {
+		t.Fatalf("missing project workspace still listed:\n%s", s)
+	}
+
+	out.Reset()
+	errBuf.Reset()
+	if err := cli.Execute(context.Background(), streams, []string{"path", "--all", "--output", "json"}); err != nil {
+		t.Fatalf("path --all json: %v\n%s", err, errBuf.String())
+	}
+	js := out.String()
+	if !strings.Contains(js, `"kind": "LocationIndex"`) && !strings.Contains(js, `"kind":"LocationIndex"`) {
+		t.Fatalf("want LocationIndex:\n%s", js)
+	}
+	if !strings.Contains(js, `"kind": "ProjectInfo"`) && !strings.Contains(js, `"kind":"ProjectInfo"`) {
+		t.Fatalf("want ProjectInfo rows:\n%s", js)
+	}
+
+	out.Reset()
+	if err := cli.Execute(context.Background(), streams, []string{"path", "yerk"}); err != nil {
+		t.Fatal(err)
+	}
+	if strings.TrimSpace(out.String()) != yerkWS {
+		t.Fatalf("single path still one line: %q", out.String())
+	}
+
+	out.Reset()
+	if err := cli.Execute(context.Background(), streams, []string{"path", "yerk", "--output", "json"}); err == nil {
+		t.Fatal("json without --all should error")
+	}
+
+	out.Reset()
+	if err := cli.Execute(context.Background(), streams, []string{"path", "--all", "yerk"}); err == nil {
+		t.Fatal("--all with name should error")
+	}
+
+	out.Reset()
+	errBuf.Reset()
+	if err := cli.Execute(context.Background(), streams, []string{"lookup", yerkMain, yerkWS}); err != nil {
+		t.Fatalf("lookup batch: %v\n%s", err, errBuf.String())
+	}
+	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
+	if len(lines) != 2 || lines[0] != "yerk://personal/yerk/main" || lines[1] != "yerk://personal/yerk" {
+		t.Fatalf("lookup batch URIs: %q", out.String())
+	}
+
+	out.Reset()
+	if err := cli.Execute(context.Background(), streams, []string{"lookup", yerkMain, yerkWS, "--output", "json"}); err != nil {
+		t.Fatalf("lookup batch json: %v", err)
+	}
+	if !strings.HasPrefix(strings.TrimSpace(out.String()), "[") {
+		t.Fatalf("batch json should be array:\n%s", out.String())
+	}
+
+	out.Reset()
+	if err := cli.Execute(context.Background(), streams, []string{"lookup", yerkMain, filepath.Join(dir, "nowhere")}); err == nil {
+		t.Fatal("mixed lookup should error")
+	}
+
+	out.Reset()
+	errBuf.Reset()
+	streams.In = strings.NewReader(yerkMain + "\n" + yerkWS + "\n")
+	if err := cli.Execute(context.Background(), streams, []string{"lookup", "-"}); err != nil {
+		t.Fatalf("lookup stdin: %v\n%s", err, errBuf.String())
+	}
+	if !strings.Contains(out.String(), "yerk://personal/yerk/main") || !strings.Contains(out.String(), "yerk://personal/yerk\n") && !strings.HasSuffix(strings.TrimSpace(out.String()), "yerk://personal/yerk") {
+		t.Fatalf("stdin lookup:\n%s", out.String())
+	}
+}

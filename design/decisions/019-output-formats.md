@@ -45,6 +45,7 @@ Unsupported values error. No TTY auto-json.
 | `context` / `context dir`           | `ToolContext` / `DirContext`                                                                                       |
 | `config resolve`                    | `ConfigResolve`                                                                                                    |
 | `status`                            | single project → `ProjectStatus`; single replica → `ReplicaStatus`; multi → JSON/YAML **array** of `ProjectStatus` |
+| `path --all`                        | `LocationIndex` (ADR 025); single-id `path` has no `--output json\|yaml` |
 
 Human status still prints preamble lines (`workspace.style=…`) only for non-structured output.
 

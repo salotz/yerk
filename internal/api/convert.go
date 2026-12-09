@@ -219,6 +219,16 @@ func NewDirContext() DirContext {
 	}
 }
 
+// NewLocationIndex returns a LocationIndex with TypeMeta fields set and empty slices.
+func NewLocationIndex() LocationIndex {
+	return LocationIndex{
+		APIVersion: APIVersion,
+		Kind:       KindLocationIndex,
+		Projects:   []ProjectInfo{},
+		Replicas:   []ReplicaInfo{},
+	}
+}
+
 func copyStrings(in []string) []string {
 	if len(in) == 0 {
 		return nil

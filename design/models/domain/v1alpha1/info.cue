@@ -38,6 +38,15 @@ import (
 	matchedPath?: path.#AbsUnixPath
 }
 
+// Bulk URI↔path dump (ADR 025). Live replica rows only; no missing default.
+#LocationIndex: {
+	#ResourceMeta
+	kind: "LocationIndex"
+
+	projects: [...#ProjectInfo]
+	replicas: [...#ReplicaInfo]
+}
+
 _examples: {
 	infoReplica: #Replica & {
 		domain:   "personal"

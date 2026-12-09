@@ -110,4 +110,5 @@ Business logic stays out of cobra `RunE` beyond flags, selection, and print.
 - [012](./012-identifiers-and-yerk-uri.md) — id / URI forms
 - [013](./013-placement-policy-and-host-state.md) — effective placement
 - [014](./014-host-local-path-model.md) — workspace path model
+- [025](./025-path-index-and-bulk-path.md) — path index, bulk `path --all`, batch lookup
 - [domain-and-near-term.md](../domain-and-near-term.md) — get verb

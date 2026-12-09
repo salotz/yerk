@@ -31,9 +31,9 @@ func ToolContext() (api.ToolContext, error) {
 	}
 	out.Commands = []api.ContextCommand{
 		{Name: "status", Role: "presence + change; one project lists live replicas + overall"},
-		{Name: "path / resolve", Role: "print workspace or replica path"},
+		{Name: "path / resolve", Role: "print workspace or replica path; path --all dumps live locations"},
 		{Name: "get", Role: "one-resource info by id (--output json)"},
-		{Name: "lookup", Role: "path → yerk:// URI; --output json for full resource"},
+		{Name: "lookup", Role: "path → yerk:// URI (batch ok); --output json for full resource"},
 		{Name: "config resolve", Role: "placement contribution stack for a project"},
 		{Name: "state update", Role: "rebind host project state from ambient"},
 		{Name: "workspace ensure", Role: "mkdir project workspace only"},

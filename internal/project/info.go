@@ -139,83 +139,14 @@ type LookupResult struct {
 	Replica *api.ReplicaInfo
 }
 
-// LookupPath maps an on-disk path to project or replica info (ADR 015).
+// LookupPath maps an on-disk path to project or replica info (ADR 015/025).
 // path may be relative (cwd) or absolute; ~ is expanded.
 func (r Resolver) LookupPath(projects []config.Project, path string, kind LookupKind) (LookupResult, error) {
-	abs, err := absLookupPath(path)
+	idx, err := r.BuildIndex(projects)
 	if err != nil {
 		return LookupResult{}, err
 	}
-
-	type hit struct {
-		p       config.Project
-		ws      string
-		root    string // matched root (workspace or replica)
-		replica string // non-empty when replica root matched
-		depth   int    // len(root) — longer wins
-	}
-	var best *hit
-
-	for _, p := range projects {
-		layout, _, err := r.layoutFor(p)
-		if err != nil {
-			// Skip projects that cannot resolve placement/path on this host.
-			continue
-		}
-		ws, err := layout.ProjectDir(p)
-		if err != nil {
-			continue
-		}
-		ws = filepath.Clean(ws)
-		if !pathUnderOrEqual(abs, ws) {
-			continue
-		}
-
-		// Prefer a replica root under this workspace when one matches.
-		repName, repPath, ok := matchReplicaUnder(layout, p, ws, abs)
-		if ok {
-			h := hit{p: p, ws: ws, root: repPath, replica: repName, depth: len(repPath)}
-			if best == nil || h.depth > best.depth {
-				cp := h
-				best = &cp
-			}
-			continue
-		}
-
-		// Workspace-only match (project scope).
-		if kind == LookupReplica {
-			continue
-		}
-		h := hit{p: p, ws: ws, root: ws, depth: len(ws)}
-		if best == nil || h.depth > best.depth {
-			cp := h
-			best = &cp
-		}
-	}
-
-	if best == nil {
-		if kind == LookupReplica {
-			return LookupResult{}, fmt.Errorf("path %q is not under a known replica", abs)
-		}
-		return LookupResult{}, fmt.Errorf("path %q is not under a known project workspace", abs)
-	}
-
-	if best.replica != "" && kind != LookupProject {
-		info, err := r.ReplicaInfo(best.p, best.replica)
-		if err != nil {
-			return LookupResult{}, err
-		}
-		info.MatchedPath = abs
-		return LookupResult{Replica: &info}, nil
-	}
-
-	// Project info (explicit LookupProject, or LookupAny with workspace-only hit).
-	info, err := r.ProjectInfo(best.p)
-	if err != nil {
-		return LookupResult{}, err
-	}
-	info.MatchedPath = abs
-	return LookupResult{Project: &info}, nil
+	return idx.Lookup(path, kind)
 }
 
 // matchReplicaUnder finds the best replica root that contains abs.

@@ -55,7 +55,7 @@ It speaks PRJX vocabulary; it does not redefine the PRJX spec.
 | --- | --- | --- |
 | Add/update catalog row | register | hand-edit catalog (future `yerk register`) |
 | List / show states | status (read model) | `yerk status` multi-project overall; `status <project>` all live replicas; `status <project> <replica>` one row; `--tag`; change on by default (`--presence-only` opt-out) |
-| Path math only | resolve | `yerk path` (alias: `resolve`); bare name → workspace, +replica → checkout |
+| Path math only | resolve | `yerk path` (alias: `resolve`); bare name → workspace, +replica → checkout; `path --all` live URI↔path dump (ADR 025) |
 | Create project workspace dir | materialize workspace | `yerk workspace ensure <proj>…` \| `--all` \| `--tag` |
 | Create replica via git | materialize replica | `yerk materialize <id> [replica]` \| `--all` \| `--tag` |
 | Session replica spin-out | create replica | `yerk replica create <id> <replica>` (`--method worktree\|clone`; ADR 016) |

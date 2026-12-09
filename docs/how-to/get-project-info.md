@@ -32,7 +32,23 @@ yerk get "$(yerk lookup .)"                 # human key/value for that URI
 ```
 
 Any subdirectory under a known workspace or replica root matches (walk-up).
-`replica lookup` errors if the path is only under the project workspace.
+Replica roots need not sit under the workspace (`project-dir` siblings,
+name-tags `main_dir`). `replica lookup` errors if the path is only under the
+project workspace.
+
+Dump every live location in one process (no git probes):
+
+```sh
+yerk path --all
+yerk path --all --output json    # LocationIndex
+```
+
+Several paths in one lookup:
+
+```sh
+yerk lookup /path/a /path/b
+yerk lookup - < paths.txt
+```
 
 ## Structured output for agents
 

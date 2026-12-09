@@ -28,3 +28,4 @@ Architecture decision records for `yerk`.
 | [022](./022-domain-bulk-selection.md) | Domain bulk selection (`--domain`) |
 | [023](./023-growth-versioning.md) | Growth Versioning (RFC 002, B.R.G) |
 | [024](./024-packslip-releases.md) | Packslip signed release manifests |
+| [025](./025-path-index-and-bulk-path.md) | Path index, bulk `path --all`, batch lookup |

@@ -68,10 +68,19 @@ run = "rm -f .local/bin/yerk"
 
 # Growth Versioning (B.R.G) — ADR 023. Longer logic in .tasks/version-bump.
 # Invoke: mise run version-show | mise run version-bump -- growth [--tag]
+# `usage` is what Emacs evoke uses to prompt for extra CLI args (and mise --help).
 [tasks.version-show]
 description = "Show latest product version tag (B.R.G)"
 run = "sh .tasks/version-bump show"
 
 [tasks.version-bump]
 description = "Bump B.R.G (growth|regression|breakage); optional --tag/--push"
+usage = '''
+arg "<part>" help="Which B.R.G part to increment (RFC names preferred)" {
+  choices "growth" "regression" "breakage" "g" "r" "b" "patch" "minor" "major"
+}
+flag "--tag" help="Create annotated tag vB.R.G on HEAD"
+flag "--push" help="Push the tag to origin (implies --tag)"
+flag "--force" help="Allow --tag on a dirty worktree"
+'''
 run = "sh .tasks/version-bump bump"

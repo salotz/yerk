@@ -2,6 +2,7 @@
 package cli
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
@@ -88,6 +89,7 @@ Project identity (ADR 012): bare domain/name[/replica] or yerk://… URI.
 Short unique names expand; ambiguous short names error.
 
 Read one resource: yerk get <id>, yerk lookup <path> (--output json|yaml).
+Path index: yerk path --all (--output json|yaml).
 Agent dumps: yerk context; yerk context dir [path].
 
 Default files:
@@ -333,16 +335,21 @@ json|yaml for api resources; --output table forces the human table layout.`, "st
 }
 
 func newPathCmd(streams IO) *cobra.Command {
+	var (
+		all    bool
+		output string
+	)
 	cmd := &cobra.Command{
-		Use:     "path <project> [replica]",
+		Use:     "path [project [replica]]",
 		Aliases: []string{"resolve"},
-		Short:   "Print the project workspace path, or a replica path when given",
+		Short:   "Print the project workspace path, a replica path, or dump all live locations",
 		Long: withEnv(`Resolve on-disk paths for a catalog project (no side effects).
 
   yerk path <project-id>                  → project workspace directory
   yerk path <project-id> <replica>        → that replica's checkout path
   yerk path <project-id>/<replica>        → replica path (id form)
   yerk path yerk://domain/name[/replica]  → same via canonical URI
+  yerk path --all                         → every workspace + live replica
 
 Project id: short unique name, domain/name, or yerk://… (ADR 012).
 Workspace comes from host config (ADR 014): optional [domains] root + name,
@@ -350,9 +357,28 @@ or a config [[projects]] path (absolute/~/ override or relative under the root).
 Effective workspace style (host / dir-local / catalog / state / env) places the
 replica (workspace-dir: <workspace>/<replica>).
 
-Default replica is not implied for identity: pass the distinguisher explicitly.`, "path"),
-		Args: cobra.RangeArgs(1, 2),
+Default replica is not implied for identity: pass the distinguisher explicitly.
+
+--all dumps the full catalog path index in one process (ADR 025): each
+project workspace and each live replica checkout (missing defaults omitted).
+Human output is a URI/path/presence table. Pass --output json|yaml for a
+LocationIndex resource. --output is only valid with --all.
+Single-id path stays one path line (no structured output).`, "path"),
+		Args: cobra.MaximumNArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := validateOutputFlag(output); err != nil {
+				return err
+			}
+			if all && len(args) > 0 {
+				return errors.New("path: pass --all or a project, not both")
+			}
+			if !all && len(args) == 0 {
+				return errors.New("path: name a project, or pass --all")
+			}
+			if !all && isStructuredOutput(output) {
+				return errors.New("path: --output json|yaml is only valid with --all")
+			}
+
 			cfg, err := config.Load()
 			if err != nil {
 				return err
@@ -361,11 +387,24 @@ Default replica is not implied for identity: pass the distinguisher explicitly.`
 			if err != nil {
 				return err
 			}
-			p, ref, err := resolveProjectArgs(cat, args)
+			res, err := project.NewResolver(cfg, gitcmd.New())
 			if err != nil {
 				return err
 			}
-			res, err := project.NewResolver(cfg, gitcmd.New())
+			res.Warn = streams.Err
+
+			if all {
+				idx, err := res.BuildIndex(cat.Projects)
+				if err != nil {
+					return err
+				}
+				if isStructuredOutput(output) {
+					return writeStructured(streams.Out, output, idx.Resource)
+				}
+				return printLocationIndex(streams.Out, idx.Resource)
+			}
+
+			p, ref, err := resolveProjectArgs(cat, args)
 			if err != nil {
 				return err
 			}
@@ -382,6 +421,8 @@ Default replica is not implied for identity: pass the distinguisher explicitly.`
 			return err
 		},
 	}
+	cmd.Flags().BoolVar(&all, "all", false, "Dump every catalog workspace and live replica path")
+	cmd.Flags().StringVar(&output, "output", "", "Output format with --all: json|yaml|table (default: human table)")
 	return cmd
 }
 
@@ -438,37 +479,46 @@ See also: yerk project get, yerk replica get, yerk lookup.`, "get"),
 func newLookupCmd(streams IO) *cobra.Command {
 	var output string
 	cmd := &cobra.Command{
-		Use:   "lookup <path>",
+		Use:   "lookup <path> [path...]",
 		Short: "Show project or replica info for an on-disk path",
-		Long: withEnv(`Map a filesystem path to a catalog project or replica (ADR 015).
+		Long: withEnv(`Map a filesystem path to a catalog project or replica (ADR 015/025).
 
   yerk lookup <path>          → replica info if under a checkout root, else project
   yerk lookup .               → resolve cwd
+  yerk lookup <path> <path>…  → many paths, one process (all or error)
+  yerk lookup -               → paths from stdin, one per line
 
 Walk-up: any subdirectory under a known workspace or replica root matches.
 Longest matching root wins when multiple projects could apply.
+Replica roots need not sit under the workspace directory.
 
-Default output is human key/value text. Pass --output json|yaml for structured
-api resources; --output table keeps human layout.
+Default output is one canonical URI per line. Pass --output json|yaml for
+structured api resources; --output table keeps URI lines.
+One path: a single ProjectInfo or ReplicaInfo document.
+Two or more paths: a JSON/YAML array of those resources.
 
-See also: yerk project lookup, yerk replica lookup, yerk get.`, "lookup"),
-		Args: cobra.ExactArgs(1),
+See also: yerk project lookup, yerk replica lookup, yerk get, yerk path --all.`, "lookup"),
+		Args: cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := validateOutputFlag(output); err != nil {
+				return err
+			}
+			paths, err := collectLookupPaths(args, streams.In)
+			if err != nil {
 				return err
 			}
 			_, cat, res, err := loadResolver(streams)
 			if err != nil {
 				return err
 			}
-			result, err := res.LookupPath(cat.Projects, args[0], project.LookupAny)
+			results, err := res.LookupPaths(cat.Projects, paths, project.LookupAny)
 			if err != nil {
 				return err
 			}
-			return printLookupResult(streams.Out, result, output)
+			return printLookupResults(streams.Out, results, output)
 		},
 	}
-	cmd.Flags().StringVar(&output, "output", "", "Output format: json|yaml|table (default: human text)")
+	cmd.Flags().StringVar(&output, "output", "", "Output format: json|yaml|table (default: URI lines)")
 	return cmd
 }
 
@@ -774,6 +824,108 @@ func writeStructured(w io.Writer, output string, v any) error {
 	default:
 		return fmt.Errorf("writeStructured: not a structured format %q", output)
 	}
+}
+
+func collectLookupPaths(args []string, in io.Reader) ([]string, error) {
+	var paths []string
+	sawStdin := false
+	for _, a := range args {
+		a = strings.TrimSpace(a)
+		if a == "" {
+			continue
+		}
+		if a == "-" {
+			if sawStdin {
+				continue
+			}
+			sawStdin = true
+			extra, err := readPathLines(in)
+			if err != nil {
+				return nil, err
+			}
+			paths = append(paths, extra...)
+			continue
+		}
+		paths = append(paths, a)
+	}
+	if len(paths) == 0 {
+		return nil, errors.New("lookup: no paths")
+	}
+	return paths, nil
+}
+
+func readPathLines(r io.Reader) ([]string, error) {
+	if r == nil {
+		return nil, errors.New("lookup: stdin is not available")
+	}
+	sc := bufio.NewScanner(r)
+	var out []string
+	for sc.Scan() {
+		line := strings.TrimSpace(sc.Text())
+		if line == "" {
+			continue
+		}
+		out = append(out, line)
+	}
+	if err := sc.Err(); err != nil {
+		return nil, fmt.Errorf("lookup: read stdin: %w", err)
+	}
+	return out, nil
+}
+
+func printLocationIndex(w io.Writer, idx api.LocationIndex) error {
+	if len(idx.Projects) == 0 && len(idx.Replicas) == 0 {
+		fmt.Fprintln(w, "No projects in catalog.")
+		return nil
+	}
+	tw := tabwriter.NewWriter(w, 0, 4, 2, ' ', 0)
+	fmt.Fprintf(tw, "URI\tPATH\tPRESENCE\n")
+	// Keep catalog order: workspace row, then that project's live replicas.
+	replicasByProject := make(map[string][]api.ReplicaInfo, len(idx.Projects))
+	for _, ri := range idx.Replicas {
+		key := ri.Domain + "/" + ri.Name
+		replicasByProject[key] = append(replicasByProject[key], ri)
+	}
+	for _, pi := range idx.Projects {
+		fmt.Fprintf(tw, "%s\t%s\t%s\n", pi.URI, pi.Workspace.Path, dash(string(pi.Workspace.Presence)))
+		key := pi.Domain + "/" + pi.Name
+		for _, ri := range replicasByProject[key] {
+			fmt.Fprintf(tw, "%s\t%s\t%s\n", ri.URI, ri.Path, dash(string(ri.Presence)))
+		}
+	}
+	return tw.Flush()
+}
+
+func printLookupResults(w io.Writer, results []project.LookupResult, output string) error {
+	if len(results) == 0 {
+		return errors.New("lookup: empty result")
+	}
+	if len(results) == 1 {
+		return printLookupResult(w, results[0], output)
+	}
+	if isStructuredOutput(output) {
+		docs := make([]any, 0, len(results))
+		for _, r := range results {
+			if r.Replica != nil {
+				docs = append(docs, *r.Replica)
+				continue
+			}
+			if r.Project != nil {
+				docs = append(docs, *r.Project)
+				continue
+			}
+			return errors.New("lookup: empty result")
+		}
+		return writeStructured(w, output, docs)
+	}
+	for _, r := range results {
+		uri, err := lookupResultURI(r)
+		if err != nil {
+			return err
+		}
+		fmt.Fprintln(w, uri)
+	}
+	return nil
 }
 
 func printLookupResult(w io.Writer, result project.LookupResult, output string) error {

@@ -54,6 +54,7 @@ small; add list wrappers only when a printer or `get` needs them.
 | `Catalog` | Tag vocabulary + list of `Project` |
 | `ReplicaStatus` | Observed state for one replica (path, presence, typed change/head) |
 | `ProjectStatus` | Project-scoped view (workspace + replica observations; rollups are printer-only) |
+| `LocationIndex` | Bulk path dump: `[]ProjectInfo` + `[]ReplicaInfo` (ADR 025) |
 
 Load adapters **map into** these types (`config.Project` → `api.Project`,
 status collection → `ReplicaStatus` / later `ProjectStatus`). Commands
