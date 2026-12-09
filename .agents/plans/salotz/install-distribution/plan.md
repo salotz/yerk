@@ -10,8 +10,9 @@ mise install && mise run build
 ```
 
 Operators who do not want a full clone need an **install channel** (mise and
-friends) and **versioned artifacts**. CI check workflows are a separate plan
-([ci-pipelines](../ci-pipelines/)).
+friends) and **versioned artifacts**. CI check workflows live in
+[`.github/workflows/ci.yml`](../../../../.github/workflows/ci.yml)
+([contributing/development.md](../../../../contributing/development.md)).
 
 Baseline: [mise.toml](../../../../mise.toml), [internal/version](../../../../internal/version),
 [contributing/development.md](../../../../contributing/development.md), ADR 007.

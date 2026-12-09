@@ -1,7 +1,7 @@
 # Decisions inbox — host-local-staging
 
-Plan-local Q&A only. Durable outcome: ADR under `design/decisions/` (likely
-025; 024 is packslip).
+Plan-local Q&A only. Durable outcome: ADR under `design/decisions/` (next
+unused number; 025 is path index).
 Do **not** cite `Q*` in product code.
 
 Full design: [design.md](./design.md).

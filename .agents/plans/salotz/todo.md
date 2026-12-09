@@ -8,20 +8,13 @@ unrelated tracks into a single “mega plan.”
 
 ## In Progress
 
-### batch-path-lookup
-
-One-process path dump + index so Emacs can drop the stale status cache.
-**Shipped:** `yerk path --all` (`LocationIndex`) + batch `yerk lookup`
-(ADR 025). Live replicas only; no tag/domain DSL. **Next:** close-out
-when operator asks (delete folder).
-Plan: [./batch-path-lookup/](./batch-path-lookup/).
-
 ### host-local-staging
 
 Design-only: install host-local files (DVC `config.local`, etc.) into
 workspaces and replicas from a **configurable library root** (this host:
 bimker); host identity; lifecycle vs `ensure`; **git-config locals**
-(LFS skip-smudge). **Next:** lock Q1–Q13 in decisions.md, then ADR.
+(LFS skip-smudge). **Next:** lock Q1–Q13 in decisions.md, then ADR
+(025 is path index).
 Plan: [./host-local-staging/](./host-local-staging/).
 
 ## Backlog
@@ -31,7 +24,7 @@ Plan: [./host-local-staging/](./host-local-staging/).
 Make `yerk materialize` the DWIM / declarative replica-ensure verb: worktree
 when main is present; independent clone only behind a hurdle. Incident:
 `materialize … md-next-workflow` cloned LFS instead of worktreeing existing
-`darpa-nodes/main`. **Next:** lock Q1–Q8, then ADR (025 is path-index).
+`darpa-nodes/main`. **Next:** lock Q1–Q8, then a new ADR (025 is path index).
 Plan: [./materialize-dwim/](./materialize-dwim/).
 
 ### install-distribution
@@ -83,21 +76,3 @@ Plan: [./domain-spine-architecture-move/](./domain-spine-architecture-move/).
 
 Stale docs inventory/fix + reusable agent cleanup checklist/role.
 Plan: [./docs-deadwood-cleanup/](./docs-deadwood-cleanup/).
-
-## Done (recent)
-
-### ci-pipelines
-
-Closed 2026-12-09. Check workflow shipped (`.github/workflows/ci.yml`);
-operator confirmed remote green. Plan folder removed.
-
-### initial-feature-series
-
-Closed 2026-10-02. Phases 0–8 shipped. Plan folder removed. Sync design and
-distribution tracks split into the backlog plans above (not one combined plan).
-
-### distribution-and-followons
-
-Never executed as a mega-plan; **split** 2026-10-02 into ci-pipelines (In
-Progress), install-distribution, sync-verbs-design, and the former backlog
-items as first-class plan folders.

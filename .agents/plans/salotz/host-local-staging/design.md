@@ -2,7 +2,7 @@
 
 Plan-local design for the first shippable slice.
 Promote to [design/decisions/](../../../../design/decisions/) as an ADR
-after Qs lock (likely **025**; 024 is packslip).
+after Qs lock (next unused ADR; 025 is path index).
 Do not cite `Q*` in the ADR or in product code.
 
 Operator revision (this session): the **authoring store is not

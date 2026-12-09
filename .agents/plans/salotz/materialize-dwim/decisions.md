@@ -1,7 +1,7 @@
 # Decisions inbox — materialize-dwim
 
-Plan-local Q&A only. Durable outcome: ADR 025 under `design/decisions/`
-(amends 016). Do **not** cite `Q*` in product code.
+Plan-local Q&A only. Durable outcome: a new ADR under `design/decisions/`
+(amends 016; 025 is path index). Do **not** cite `Q*` in product code.
 
 ## Open queue
 
@@ -13,7 +13,7 @@ Plan-local Q&A only. Durable outcome: ADR 025 under `design/decisions/`
 | Q4 | open | Keep `yerk replica create` (fail-if-exists) or later deprecate |
 | Q5 | open | Worktree branch source: local → origin/\<replica\> → new from main HEAD |
 | Q6 | open | Bulk `materialize --all/--tag/--domain --replica feat`: same DWIM; auto-bootstrap mains? |
-| Q7 | open | Paper: new ADR 025 vs only amend 016 |
+| Q7 | open | Paper: new ADR vs only amend 016 (025 is path index) |
 | Q8 | open | Growth version: G (repair) vs R (behavior change of named materialize) |
 
 ## Locked
@@ -37,7 +37,7 @@ Offered 2026-10-05; operator asked for a plan before confirming the bundle:
 - **Q4:** keep `replica create` this plan (explicit, refuse-if-exists).
 - **Q5:** (1) local `refs/heads/<replica>` attach; (2) else `refs/remotes/origin/<replica>` tracking that; (3) else new branch from main HEAD. No fetch in v1.
 - **Q6:** same per-project DWIM on bulk; accept auto-bootstrap of mains if Q1 C.
-- **Q7:** new **ADR 025**, amend 016 (create stays the strict spin-out).
+- **Q7:** new ADR (not 025), amend 016 (create stays the strict spin-out).
 - **Q8:** **G** (repair / robustness) unless named-materialize-always-clones is treated as a contract → then **R** while B=0.
 
 ---

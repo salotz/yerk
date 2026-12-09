@@ -8,7 +8,7 @@
 
 ## Phase 1 — ADR
 
-- [ ] ADR 025 drafted under `design/decisions/`
+- [ ] Next ADR drafted under `design/decisions/` (025 is path index)
 - [ ] ADR 016 consequences / related links updated (create vs materialize)
 - [ ] Domain spine verb table updated
 - [ ] Operator accept, revise, or reject

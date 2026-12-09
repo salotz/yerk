@@ -68,13 +68,13 @@ Create path: `project.Resolver.CreateReplica`.
 Lock Q1–Q8 in [decisions.md](./decisions.md). Tentative bundle already offered
 in session; not operator-locked.
 
-**Exit:** enough to write ADR 025 without re-asking mid-draft.
+**Exit:** enough to write the next ADR without re-asking mid-draft.
 
 ---
 
 ## Phase 1 — ADR
 
-Draft **ADR 025** (materialize DWIM / ensure). Amend ADR 016 (create remains
+Draft the **next ADR** (materialize DWIM / ensure; 025 is path index). Amend ADR 016 (create remains
 fail-if-exists + explicit method; materialize is the ensure verb). Update
 related links from domain spine verb table, how-tos, command help.
 
@@ -125,7 +125,7 @@ Tests (temp dirs only; ADR 007):
 ## Success criteria
 
 - [ ] Q1–Q8 locked or explicitly deferred with default.
-- [ ] ADR 025 accepted.
+- [ ] Next ADR accepted (025 is path index).
 - [ ] Named materialize with present main does not clone.
 - [ ] Force-clone hurdle works.
 - [ ] Tests green (`mise run test` / `check`).

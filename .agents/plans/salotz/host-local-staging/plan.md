@@ -147,8 +147,7 @@ root / bimker).
 
 ### Phase 1 — ADR
 
-Draft **ADR 025** (number at write time; next after 024 unless another
-plan lands first). Update domain spine: noun Local, verb install locals,
+Draft the **next unused ADR** (025 is path index). Update domain spine: noun Local, verb install locals,
 lifecycle table. Amend ADR 003 path sketch. Cross-link ADR 007, 009, 013,
 014.
 
