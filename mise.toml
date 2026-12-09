@@ -5,6 +5,10 @@
 go = "1.27.1"
 # Informal domain-model checker for design/models (not codegen).
 cue = "0.17.1"
+# packslip CLI for `mise run packslip:pin` only (1.12+ has `pin` / `verify --pin`).
+# Signer fingerprint file — not release lists, not `.well-known/`.
+# Distinct from consumer install `packslip:github.com/salotz/yerk`.
+packslip = "1.12.0"
 
 [env]
 # Keep module/build caches inside the gitignored .local tree (writable in sandboxes).
@@ -84,3 +88,12 @@ flag "--push" help="Push the tag to origin (implies --tag)"
 flag "--force" help="Allow --tag on a dirty worktree"
 '''
 run = "sh .tasks/version-bump bump"
+
+[tasks."packslip:pin"]
+description = "Write .config/packslip_signer_fingerprint.str from a trusted packslip bundle"
+usage = '''
+arg "<tag>" help="Release tag vB.R.G (default: latest git tag)" default=""
+flag "--bundle <path>" help="Local packslip.sigstore.json instead of downloading"
+flag "--force" help="Overwrite when the committed pin differs"
+'''
+run = "sh .tasks/packslip-pin"

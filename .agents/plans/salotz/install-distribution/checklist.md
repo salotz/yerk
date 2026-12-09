@@ -15,8 +15,8 @@
 
 - [x] `.github/workflows/release.yml` on `vB.R.G` → GH Release linux-x64 + checksums
 - [x] packslip step (`jdx/packslip@v1`, ADR 024)
-- [ ] First remote tag run green (operator)
-- [ ] `packslip pin` fingerprint published in README after first release
+- [x] First remote tag run green (operator)
+- [x] `packslip pin` fingerprint published in README after first release
 - [ ] Optional multi-OS (Q2) / `go install` (Q5)
 
 ## Phase 2 — Artifacts + channel

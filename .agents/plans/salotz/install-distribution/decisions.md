@@ -27,5 +27,5 @@ Do **not** cite `Q*` in product code or operator docs.
 ADR 007: no host-private release fixtures in-repo. Signer is workflow OIDC,
 not a committed key.
 
-After first remote release: run `packslip pin` on the bundle and paste the
-`ps1_…` fingerprint into README / install how-to.
+Pin file: `.config/packslip_signer_fingerprint.str` (`mise run packslip:pin`
+from a trusted bundle). README cats that file. Not a packslip release list.

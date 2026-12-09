@@ -112,13 +112,16 @@ Go pin in workflows must match `mise.toml` (`1.27.1`). Bump both together.
      **tarball only** (`bin: yerk`, project `github.com/salotz/yerk`), attests
      files, signs with the workflow OIDC identity, uploads
      `packslip.sigstore.json`.
-6. **After the first successful release**, download the bundle and record the
-   signer pin for install docs / README:
+6. Signer pin lives in [`.config/packslip_signer_fingerprint.str`](../.config/packslip_signer_fingerprint.str)
+   (ADR 024). After a trusted release, regenerate (no-op if unchanged; `--force`
+   only if the pin actually rotated):
 
    ```sh
-   curl -fsSLO "https://github.com/salotz/yerk/releases/download/vB.R.G/packslip.sigstore.json"
-   packslip pin packslip.sigstore.json   # → ps1_… ; publish beside install instructions
+   mise run packslip:pin -- vB.R.G
+   packslip verify packslip.sigstore.json --pin "$(cat .config/packslip_signer_fingerprint.str)"
    ```
+
+   Do not invent a fingerprint. Uses the mise-pinned `packslip` (`1.12.0`).
 
 7. Operators install with mise:
 

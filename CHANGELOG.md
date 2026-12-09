@@ -13,6 +13,7 @@ Audience is end users.
 
 - `yerk path --all` dumps every catalog workspace and live replica path in one process (`LocationIndex` with `--output json|yaml`).
 - `yerk lookup` accepts many paths (args or `-` stdin); mixed misses fail the command.
+- Packslip signer pin lives in `.config/packslip_signer_fingerprint.str` (`mise run packslip:pin`; README `cat`s that file).
 
 ### Breakages
 

@@ -38,6 +38,12 @@ mise use -g packslip:github.com/salotz/yerk
 ```
 
 Releases are signed with GitHub Actions identity via [packslip](https://packslip.dev/) (`.github/workflows/release.yml`).
+Signer fingerprint (canonical: [`.config/packslip_signer_fingerprint.str`](.config/packslip_signer_fingerprint.str)):
+
+```sh
+cat .config/packslip_signer_fingerprint.str
+packslip verify packslip.sigstore.json --pin "$(cat .config/packslip_signer_fingerprint.str)"
+```
 
 ### Manual download:
 

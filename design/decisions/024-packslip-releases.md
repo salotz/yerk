@@ -29,8 +29,10 @@ metadata layer complementary to `.appinfo` usage context.
   `attestations: write` (attest + upload bundle in-job). A split
   read-only-signer job remains an optional hardening later; not required now.
 - **Consumer install (documented):** `mise use … packslip:github.com/salotz/yerk`
-  (mise 2026.9.2+). After the first release, publish `packslip pin` fingerprint
-  in operator docs when available.
+  (mise 2026.9.2+). Signer fingerprint is the one-line file
+  [`.config/packslip_signer_fingerprint.str`](../../.config/packslip_signer_fingerprint.str)
+  (`packslip pin` on a trusted bundle; regenerate with `mise run packslip:pin`).
+  README install instructions `cat` that file rather than duplicating the pin.
 - **Workflow path stability:** keep packslip signing in
   `.github/workflows/release.yml` only. Moving the signing step to another
   workflow file changes the signer identity consumers remember.

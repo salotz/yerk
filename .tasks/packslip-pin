@@ -1,0 +1,187 @@
+#!/usr/bin/env sh
+# Write the packslip signer fingerprint from a trusted release bundle.
+# Canonical file: .config/packslip_signer_fingerprint.str (ADR 024).
+#
+# Usage:
+#   mise run packslip:pin -- [tag] [--bundle PATH] [--force]
+#   sh .tasks/packslip-pin [tag] [--bundle PATH] [--force]
+#
+# tag defaults to the latest vB.R.G git tag. The bundle is downloaded from
+# GitHub Releases unless --bundle is given. Run only on a release you trust.
+# Refuses to replace a different committed pin unless --force.
+
+set -eu
+
+ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
+OUT="$ROOT/.config/packslip_signer_fingerprint.str"
+PROJECT_RELEASES="https://github.com/salotz/yerk/releases/download"
+
+usage() {
+	cat <<'EOF'
+Write .config/packslip_signer_fingerprint.str from packslip pin.
+
+  mise run packslip:pin -- [tag] [--bundle PATH] [--force]
+
+  tag          Release tag vB.R.G (default: latest git tag)
+  --bundle P   Local packslip.sigstore.json instead of downloading
+  --force      Overwrite when the committed pin differs
+
+Requires mise-pinned packslip 1.12.0 (`mise install`) and curl. Do not invent a fingerprint.
+EOF
+}
+
+latest_tag() {
+	_tags=$(git -C "$ROOT" tag -l 'v[0-9]*' --sort=-v:refname 2>/dev/null || true)
+	for t in $_tags; do
+		case "$t" in
+		v[0-9]*.[0-9]*.[0-9]*)
+			printf '%s\n' "$t"
+			return 0
+			;;
+		esac
+	done
+	return 1
+}
+
+normalize_tag() {
+	case "$1" in
+	v*) printf '%s\n' "$1" ;;
+	*) printf 'v%s\n' "$1" ;;
+	esac
+}
+
+pin_ok() {
+	case "$1" in
+	ps1_*) ;;
+	*) return 1 ;;
+	esac
+	_rest=${1#ps1_}
+	[ "${#_rest}" -eq 26 ] || return 1
+	case "$_rest" in
+	*[!A-Za-z0-9]*) return 1 ;;
+	esac
+	return 0
+}
+
+TAG=""
+BUNDLE=""
+FORCE=0
+
+# mise [tasks.packslip:pin] `usage` parses CLI into usage_* env vars
+# and does not append those tokens to argv. Reconstruct when argv is empty.
+if [ $# -eq 0 ]; then
+	if [ -n "${usage_tag:-}" ]; then
+		set -- "$usage_tag"
+	fi
+	if [ -n "${usage_bundle:-}" ]; then
+		set -- "$@" --bundle "$usage_bundle"
+	fi
+	if [ "${usage_force:-false}" = "true" ]; then
+		set -- "$@" --force
+	fi
+fi
+
+while [ "$#" -gt 0 ]; do
+	case "$1" in
+	-h | --help)
+		usage
+		exit 0
+		;;
+	--force)
+		FORCE=1
+		shift
+		;;
+	--bundle)
+		if [ "$#" -lt 2 ]; then
+			printf '%s\n' "packslip-pin: --bundle needs a path" >&2
+			exit 2
+		fi
+		BUNDLE=$2
+		shift 2
+		;;
+	--bundle=*)
+		BUNDLE=${1#--bundle=}
+		shift
+		;;
+	--)
+		shift
+		break
+		;;
+	-*)
+		printf '%s\n' "packslip-pin: unknown flag: $1" >&2
+		usage >&2
+		exit 2
+		;;
+	*)
+		if [ -n "$TAG" ]; then
+			printf '%s\n' "packslip-pin: extra argument: $1" >&2
+			exit 2
+		fi
+		TAG=$1
+		shift
+		;;
+	esac
+done
+
+if [ "$#" -gt 0 ]; then
+	printf '%s\n' "packslip-pin: extra argument: $1" >&2
+	exit 2
+fi
+
+if ! command -v packslip >/dev/null 2>&1; then
+	printf '%s\n' "packslip-pin: packslip not on PATH (mise pin 1.12.0; run: mise install)" >&2
+	exit 1
+fi
+
+TMPDIR=$(mktemp -d)
+trap 'rm -rf "$TMPDIR"' EXIT INT HUP TERM
+
+if [ -n "$BUNDLE" ]; then
+	if [ ! -f "$BUNDLE" ]; then
+		printf '%s\n' "packslip-pin: bundle not a file: $BUNDLE" >&2
+		exit 1
+	fi
+	SRC=$BUNDLE
+else
+	if [ -z "$TAG" ]; then
+		if ! TAG=$(latest_tag); then
+			printf '%s\n' "packslip-pin: no vB.R.G git tag; pass a tag or --bundle" >&2
+			exit 1
+		fi
+	else
+		TAG=$(normalize_tag "$TAG")
+	fi
+	if ! command -v curl >/dev/null 2>&1; then
+		printf '%s\n' "packslip-pin: curl not on PATH (needed to download the bundle)" >&2
+		exit 1
+	fi
+	SRC="$TMPDIR/packslip.sigstore.json"
+	URL="$PROJECT_RELEASES/$TAG/packslip.sigstore.json"
+	curl -fsSL -o "$SRC" "$URL"
+fi
+
+PIN=$(packslip pin "$SRC")
+PIN=$(printf '%s' "$PIN" | tr -d '\n\r')
+
+if ! pin_ok "$PIN"; then
+	printf '%s\n' "packslip-pin: packslip pin did not print a ps1_ fingerprint: $PIN" >&2
+	exit 1
+fi
+
+if [ -f "$OUT" ]; then
+	OLD=$(tr -d '\n\r' <"$OUT")
+	if [ "$OLD" = "$PIN" ]; then
+		printf '%s\n' "$PIN"
+		exit 0
+	fi
+	if [ "$FORCE" -ne 1 ]; then
+		printf '%s\n' "packslip-pin: committed pin differs (trust event):" >&2
+		printf '%s\n' "  have: $OLD" >&2
+		printf '%s\n' "  pin:  $PIN" >&2
+		printf '%s\n' "re-run with --force to overwrite .config/packslip_signer_fingerprint.str" >&2
+		exit 1
+	fi
+fi
+
+printf '%s\n' "$PIN" >"$OUT"
+printf '%s\n' "$PIN"

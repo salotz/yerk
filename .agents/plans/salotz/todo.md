@@ -37,10 +37,8 @@ Plan: [./materialize-dwim/](./materialize-dwim/).
 ### install-distribution
 
 Version stamp + GH Release + **packslip** on `v*` tags (ADR 024). `v0.1.2` live
-with `packslip.sigstore.json`. **Packslip pin unblocked:** CLI 1.12.0 has
-`packslip pin` and `verify --pin` (was missing in 1.4.0). **Next:** pin a
-trusted bundle and publish `ps1_…` in README (+ ADR 024 / development.md).
-Do not hand-derive pins. **Still optional/open:** multi-OS (Q2); `go install`
+with `packslip.sigstore.json`. **Pin:** `.config/packslip_signer_fingerprint.str`
+(`mise run packslip:pin`). **Still optional/open:** multi-OS (Q2); `go install`
 (Q5); install how-to polish.
 Plan: [./install-distribution/](./install-distribution/).
 
