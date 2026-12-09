@@ -3,7 +3,9 @@
 Ephemeral plan: **installable yerk binaries** for operators (mise and similar),
 including version identity on shipped builds.
 
-Does **not** cover CI check workflows — that is [../ci-pipelines/](../ci-pipelines/).
+Does **not** cover CI check workflows — those live in
+[`.github/workflows/ci.yml`](../../../../.github/workflows/ci.yml)
+([contributing/development.md](../../../../contributing/development.md)).
 Soft preference: CI green before tagging releases, but not a hard merge of plans.
 
 | File | Role |

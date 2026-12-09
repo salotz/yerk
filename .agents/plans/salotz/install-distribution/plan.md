@@ -88,7 +88,7 @@ Scheme is locked: **ADR 023** (Growth Versioning B.R.G; tags `vB.R.G`).
 
 ## Soft dependencies
 
-- **ci-pipelines**: useful before trusting release automation; not required to
+- **CI check workflow**: useful before trusting release automation; not required to
   start Phase 0–1 (version stamp can be local).
 - GitHub (or other) **releases** if Q1 needs downloadable assets.
 

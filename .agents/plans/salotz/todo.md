@@ -16,12 +16,6 @@ One-process path dump + index so Emacs can drop the stale status cache.
 when operator asks (delete folder).
 Plan: [./batch-path-lookup/](./batch-path-lookup/).
 
-### ci-pipelines
-
-Check workflow shipped (`.github/workflows/ci.yml`). **Next:** confirm remote
-green, then close-out.
-Plan: [./ci-pipelines/](./ci-pipelines/).
-
 ### host-local-staging
 
 Design-only: install host-local files (DVC `config.local`, etc.) into
@@ -42,11 +36,12 @@ Plan: [./materialize-dwim/](./materialize-dwim/).
 
 ### install-distribution
 
-Version stamp + GH Release + **packslip** on `v*` tags (ADR 024). `v0.0.1` live.
-**Still open:** multi-OS (Q2); `go install` (Q5); install how-to polish.
-**Todo:** when a **released** packslip CLI ships `packslip pin` / `verify --pin`
-(not in 1.4.0), run pin on a trusted yerk bundle and publish `ps1_…` in README
-(+ ADR 024 / development.md). Do not hand-derive pins for product docs.
+Version stamp + GH Release + **packslip** on `v*` tags (ADR 024). `v0.1.2` live
+with `packslip.sigstore.json`. **Packslip pin unblocked:** CLI 1.12.0 has
+`packslip pin` and `verify --pin` (was missing in 1.4.0). **Next:** pin a
+trusted bundle and publish `ps1_…` in README (+ ADR 024 / development.md).
+Do not hand-derive pins. **Still optional/open:** multi-OS (Q2); `go install`
+(Q5); install how-to polish.
 Plan: [./install-distribution/](./install-distribution/).
 
 ### sync-verbs-design
@@ -92,6 +87,11 @@ Stale docs inventory/fix + reusable agent cleanup checklist/role.
 Plan: [./docs-deadwood-cleanup/](./docs-deadwood-cleanup/).
 
 ## Done (recent)
+
+### ci-pipelines
+
+Closed 2026-12-09. Check workflow shipped (`.github/workflows/ci.yml`);
+operator confirmed remote green. Plan folder removed.
 
 ### initial-feature-series
 
