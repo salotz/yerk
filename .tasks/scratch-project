@@ -1,0 +1,193 @@
+#!/usr/bin/env sh
+# Spawn a scratch catalog with .prjx-subproject.str sentinels.
+# Isolated host config: YERK__CONFIG_DIR points at <root>/.yerk-host
+# (one project only). Does not edit ~/.config/yerk.
+#
+#   mise run scratch-project
+#   mise run scratch-project -- ~/scratch/yerk-test-project
+#   mise run scratch-project -- --force
+#
+# Location: YERK__SCRATCH_ROOT or first arg (default ~/scratch/yerk-test-project).
+# Not a product knob — the yerk binary does not read YERK__SCRATCH_ROOT.
+
+set -eu
+
+ROOT_DIR=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
+
+usage() {
+	cat <<'EOF'
+Spawn a scratch yerk project for subproject-sentinel dogfood.
+
+  mise run scratch-project [-- <root>] [--force]
+
+Default root: $YERK__SCRATCH_ROOT or ~/scratch/yerk-test-project
+
+Writes:
+  <root>/main/                         git replica
+  <root>/main/components/alpha/        sentinel name "alpha"
+  <root>/main/projects/beta/           sentinel name "beta"
+  <root>/.yerk-host/config.toml        isolated tool config (this project only)
+  <root>/.yerk-host/catalog.toml       isolated catalog (this project only)
+
+Then:
+  . <root>/.yerk-host/env
+  yerk path --all
+  yerk lookup <root>/main/components/alpha --output json
+EOF
+}
+
+# mise usage_* when argc==0
+if [ "$#" -eq 0 ]; then
+	if [ -n "${usage_root:-}" ]; then
+		set -- "${usage_root}"
+	fi
+	if [ "${usage_force:-}" = "true" ] || [ "${usage_force:-}" = "1" ]; then
+		set -- "$@" --force
+	fi
+	if [ "${usage_print_env:-}" = "true" ] || [ "${usage_print_env:-}" = "1" ]; then
+		set -- "$@" --print-env
+	fi
+fi
+
+FORCE=0
+PRINT_ENV=0
+ROOT=""
+while [ "$#" -gt 0 ]; do
+	case "$1" in
+	-h | --help)
+		usage
+		exit 0
+		;;
+	--force)
+		FORCE=1
+		shift
+		;;
+	--print-env)
+		PRINT_ENV=1
+		shift
+		;;
+	--)
+		shift
+		;;
+	-*)
+		echo "scratch-project: unknown flag $1" >&2
+		exit 2
+		;;
+	*)
+		if [ -n "$ROOT" ]; then
+			echo "scratch-project: unexpected arg $1" >&2
+			exit 2
+		fi
+		ROOT=$1
+		shift
+		;;
+	esac
+done
+
+if [ -z "$ROOT" ]; then
+	ROOT=${YERK__SCRATCH_ROOT:-}
+fi
+if [ -z "$ROOT" ]; then
+	ROOT="${HOME}/scratch/yerk-test-project"
+fi
+case "$ROOT" in
+~/*)
+	ROOT="${HOME}/${ROOT#~/}"
+	;;
+esac
+
+HOST="$ROOT/.yerk-host"
+CATALOG="$HOST/catalog.toml"
+CONFIG="$HOST/config.toml"
+STATE="$HOST/state"
+REPLICA="$ROOT/main"
+
+print_env() {
+	printf 'export YERK__CONFIG_DIR=%s\n' "$HOST"
+	printf 'export YERK__STATE_DIR=%s\n' "$STATE"
+	printf 'unset YERK__CONFIG YERK__CATALOG\n'
+}
+
+if [ "$PRINT_ENV" -eq 1 ]; then
+	if [ ! -f "$CATALOG" ] || [ ! -f "$CONFIG" ]; then
+		echo "scratch-project: host config missing; run without --print-env first" >&2
+		exit 1
+	fi
+	print_env
+	exit 0
+fi
+
+if [ -e "$ROOT" ] && [ "$FORCE" -eq 0 ]; then
+	echo "scratch-project: $ROOT exists (pass --force to replace)" >&2
+	exit 1
+fi
+
+if [ "$FORCE" -eq 1 ] && [ -e "$ROOT" ]; then
+	rm -rf "$ROOT"
+fi
+
+mkdir -p "$HOST" "$STATE" \
+	"$REPLICA/components/alpha" \
+	"$REPLICA/projects/beta"
+
+printf '%s\n' 'alpha' >"$REPLICA/components/alpha/.prjx-subproject.str"
+printf '%s\n' 'beta' >"$REPLICA/projects/beta/.prjx-subproject.str"
+: >"$REPLICA/.prjx-root"
+
+cat >"$REPLICA/README.md" <<EOF
+Scratch yerk test project (not for commit).
+
+Subproject sentinels: \`.prjx-subproject.str\`
+EOF
+
+if ! command -v git >/dev/null 2>&1; then
+	echo "scratch-project: git not on PATH" >&2
+	exit 1
+fi
+git -C "$REPLICA" init -q -b main
+git -C "$REPLICA" config user.email "scratch@yerk.test"
+git -C "$REPLICA" config user.name "yerk scratch"
+git -C "$REPLICA" add .
+git -C "$REPLICA" commit -q -m "scratch: initial tree"
+
+cat >"$CATALOG" <<EOF
+tags = ["scratch"]
+
+[[projects]]
+name = "yerk-test-project"
+domain = "scratch"
+remote = "$REPLICA"
+default_replica = "main"
+tags = ["scratch"]
+EOF
+
+cat >"$CONFIG" <<EOF
+[workspace]
+style = "workspace-dir"
+
+[[projects]]
+name = "yerk-test-project"
+domain = "scratch"
+path = "$ROOT"
+EOF
+
+{
+	echo "# Isolated host: this project only. Source in the dogfood shell."
+	echo "# Does not edit ~/.config/yerk."
+	print_env
+} >"$HOST/env"
+
+echo "scratch-project: workspace $ROOT"
+echo "scratch-project: replica   $REPLICA"
+echo "scratch-project: config    $HOST  (one project)"
+echo
+echo "Add to this shell:"
+echo "  . $HOST/env"
+echo "  # or: eval \"\$(mise run scratch-project -- --print-env)\""
+echo
+echo "Then:"
+echo "  yerk catalog show"
+echo "  yerk path --all"
+echo "  yerk lookup $REPLICA/components/alpha --output json"
+echo
+echo "(from $ROOT_DIR)"

@@ -89,6 +89,15 @@ flag "--force" help="Allow --tag on a dirty worktree"
 '''
 run = "sh .tasks/version-bump bump"
 
+[tasks."scratch-project"]
+description = "Spawn ~/scratch/yerk-test-project with an isolated one-project YERK__CONFIG_DIR"
+usage = '''
+arg "<root>" help="Workspace directory (default: YERK__SCRATCH_ROOT or ~/scratch/yerk-test-project)" default=""
+flag "--force" help="Replace an existing scratch tree"
+flag "--print-env" help="Print export YERK__CONFIG_DIR / YERK__STATE_DIR only"
+'''
+run = "sh .tasks/scratch-project"
+
 [tasks."packslip:pin"]
 description = "Write .config/packslip_signer_fingerprint.str from a trusted packslip bundle"
 usage = '''
