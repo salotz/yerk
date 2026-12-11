@@ -9,10 +9,23 @@ Audience is end users.
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-10
+
+Project and replica lifecycle on disk (ready / prepare / destroy), nested subprojects, and a published packslip signer pin.
+
 ### Improvements
 
+- `yerk project ready` and `yerk replica ready` fully set up a project or extra replica (ensure → prepare → create → prepare; [ADR 027](./design/decisions/027-project-and-replica-lifecycle.md)). Atoms: `project ensure|prepare|unprepare|destroy`, `replica create|prepare|unprepare|destroy`.
+- Host-local library under `[locals]` (default `${YERK__CONFIG_DIR}/projects`; method `link`). Env: `YERK__LOCALS_ROOT`, `YERK__LOCALS_METHOD`, `YERK__HOST`. Destroy confirms VCS hang-around on a TTY unless `--force`.
+- `yerk replica create` is the single checkout verb: omitted replica clones the default; already-present succeeds; worktree clones the default replica first if missing.
+- `yerk state update` classifies project/replica lifecycle into `state.json` alongside placement rebind.
+- Subprojects are nested `yerk://` segments after the replica (`domain/project/replica/alpha/green`; [ADR 026](./design/decisions/026-subproject-identity.md)). Sentinel `.prjx-subproject.str` (name in file contents). Catalog `[subproject].sentinels`: omit → default, `[]` → none, list replaces. `yerk get`, `lookup`, `path --all`, `project subprojects`, and `replica subprojects`.
 - Packslip signer pin lives in `.config/packslip_signer_fingerprint.str` (`mise run packslip:pin`; README `cat`s that file).
-- Subprojects are nested `yerk://` segments after the replica (`domain/project/replica/alpha/green`; ADR 026). Sentinel `.prjx-subproject.str` (name in file contents). Catalog `[subproject].sentinels`: omit → default, `[]` → none, list replaces. `yerk get`, `lookup`, `path --all`, `project subprojects`, and `replica subprojects`.
+
+### Breakages
+
+- `yerk materialize` and `yerk replica materialize` are gone (hidden commands error). Use `yerk replica create`. Bulk `--all` / `--tag` / `--domain` checkout is not on create.
+- `yerk workspace ensure` moved to `yerk project ensure`. There is no `yerk workspace` command.
 
 ## [0.1.2] - 2026-12-08
 
@@ -54,7 +67,8 @@ First tagged release.
 - `--output json|yaml|table` on `get`, `lookup`, `status`, `context`, and `config resolve`.
 - GitHub Release plus packslip-signed linux/x64 archive.
 
-[Unreleased]: https://github.com/salotz/yerk/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/salotz/yerk/compare/v0.2.2...HEAD
+[0.2.2]: https://github.com/salotz/yerk/compare/v0.1.2...v0.2.2
 [0.1.2]: https://github.com/salotz/yerk/compare/v0.0.2...v0.1.2
 [0.0.2]: https://github.com/salotz/yerk/compare/v0.0.1...v0.0.2
 [0.0.1]: https://github.com/salotz/yerk/releases/tag/v0.0.1
