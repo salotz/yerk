@@ -34,9 +34,9 @@ Materialize on-disk replica(s) for cataloged project(s) with `yerk materialize`
 4. **Bulk** — pick exactly one selector (not combined with project args):
 
    ```sh
-   yerk materialize --tag devel
-   yerk materialize --domain personal
-   yerk materialize --all
+   yerk replica materialize --tag devel
+   yerk replica materialize --domain personal
+   yerk replica materialize --all
    ```
 
    - `--tag` must be in the catalog root `tags` list

@@ -14,6 +14,9 @@ func TestToolNamesComplete(t *testing.T) {
 		"YERK__CONFIG",
 		"YERK__CATALOG",
 		"YERK__STATE_DIR",
+		"YERK__HOST",
+		"YERK__LOCALS_ROOT",
+		"YERK__LOCALS_METHOD",
 		"YERK__WORKSPACE_STYLE",
 	}
 	got := envvars.NamesTool()
@@ -57,9 +60,12 @@ func TestRegistryHasTypePolicyDefault(t *testing.T) {
 func TestRootHelpIsPrimarySummary(t *testing.T) {
 	t.Parallel()
 	h := envvars.FormatRootHelp()
-	for _, name := range envvars.NamesTool() {
-		if !strings.Contains(h, name) {
-			t.Fatalf("root help missing primary tool var %s", name)
+	for _, v := range envvars.ToolVars() {
+		if !v.HelpPrimary {
+			continue
+		}
+		if !strings.Contains(h, v.Name) {
+			t.Fatalf("root help missing primary tool var %s", v.Name)
 		}
 	}
 	if !strings.Contains(h, "type=string") {

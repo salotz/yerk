@@ -36,9 +36,9 @@ func ToolContext() (api.ToolContext, error) {
 		{Name: "lookup", Role: "path → yerk:// URI (batch ok); --output json for full resource"},
 		{Name: "config resolve", Role: "placement contribution stack for a project"},
 		{Name: "state update", Role: "rebind host project state from ambient"},
-		{Name: "workspace ensure", Role: "mkdir project workspace only"},
-		{Name: "materialize", Role: "clone replica(s) from remote"},
-		{Name: "replica create", Role: "worktree|clone session replica"},
+		{Name: "project ensure", Role: "mkdir project workspace only"},
+		{Name: "project ready", Role: "ensure, prepare, create default replica, prepare replica"},
+		{Name: "replica create", Role: "idempotent checkout (worktree auto-bootstraps default)"},
 		{Name: "context / context dir", Role: "agent dumps (this command)"},
 		{Name: "catalog / envvars / version", Role: "show catalog, live env, version"},
 	}
@@ -74,8 +74,8 @@ func ToolContext() (api.ToolContext, error) {
 	out.HowTo = []string{
 		"Register projects by editing catalog.toml (domain + name + remote)",
 		"Host paths: config.toml [domains] and optional [[projects]] (ADR 014)",
-		"Bootstrap: yerk workspace ensure <id>; yerk materialize <id>",
-		"Session: yerk replica create <id> <name> (main must exist for worktree)",
+		"Bootstrap: yerk project ready <id>",
+		"Session: yerk replica ready <id> <name> (create auto-bootstraps default replica)",
 		"Where am I: yerk context dir; path→id: yerk lookup; detail: yerk get <id> --output json",
 		"Why style X: yerk config resolve <project-id>",
 		"Full env docs: yerk help envvars; live: yerk envvars",

@@ -106,7 +106,7 @@ func (v Var) EffectivePolicy() string {
 // catalogLoadCommands are commands that load tool config and/or catalog.
 func catalogLoadCommands() []string {
 	return []string{
-		"status", "path", "workspace", "workspace ensure", "materialize",
+		"status", "path", "project", "project ensure", "replica create",
 	}
 }
 
@@ -178,7 +178,44 @@ func All() []Var {
 			Global:      true,
 			HelpPrimary: true,
 			Commands: joinCmds(catalogLoadCommands(),
-				"config", "config show", "workspace ensure", "materialize"),
+				"config", "config show", "project ensure", "replica create"),
+		},
+		{
+			Name:        "YERK__HOST",
+			Scope:       ScopeTool,
+			Summary:     "Host overlay name for the locals library",
+			Long:        "Wins over config.toml [host] name. Used as hosts/<name>/ under the library root (ADR 027).",
+			Type:        TypeString,
+			Policy:      PolicyWarn,
+			Default:     "unset → [host] name, else short hostname",
+			Global:      true,
+			HelpPrimary: false,
+			Commands:    joinCmds(catalogLoadCommands(), "project prepare", "replica prepare"),
+		},
+		{
+			Name:        "YERK__LOCALS_ROOT",
+			Scope:       ScopeTool,
+			Summary:     "Host-local library root directory",
+			Long:        "Wins over [locals].root. Default is ${YERK__CONFIG_DIR}/projects (ADR 027).",
+			Type:        TypeString,
+			Policy:      PolicyWarn,
+			Default:     "${YERK__CONFIG_DIR}/projects (else ${XDG_CONFIG_HOME}/yerk/projects)",
+			Global:      true,
+			HelpPrimary: false,
+			Commands:    joinCmds(catalogLoadCommands(), "project prepare", "replica prepare"),
+		},
+		{
+			Name:        "YERK__LOCALS_METHOD",
+			Scope:       ScopeTool,
+			Summary:     "How to install library files: copy or link",
+			Long:        "Wins over [locals].method. Default link (absolute symlink to the library source). copy remains opt-in.",
+			Type:        TypeEnum,
+			Policy:      PolicyWarn,
+			Default:     "link",
+			Values:      []string{"copy", "link"},
+			Global:      true,
+			HelpPrimary: true,
+			Commands:    joinCmds(catalogLoadCommands(), "project prepare", "project ready", "replica prepare"),
 		},
 		{
 			Name:    "YERK__WORKSPACE_STYLE",

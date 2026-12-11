@@ -16,11 +16,12 @@ git are separate steps (`workspace ensure` vs `materialize`).
 - Project workspace owns replicas; not a git checkout
 - **Effective style** merges layers (built-in → host → dir-local → catalog → **host state** → env → CLI) — ADR 013
 - Host state: `$XDG_STATE_HOME/yerk/projects/<domain>/<project>/state.json`
-- First successful `workspace ensure`, `materialize`, or `replica create` binds style
+- First successful `workspace ensure`, `replica materialize`, or `replica create` binds style
 - Style places the replica (`workspace-dir` / `project-dir`; `name-tags` later)
-- `yerk workspace ensure` creates workspace dirs only
-- `yerk materialize` clones replicas from the **remote** (bootstrap; already-present ok)
+- `yerk workspace ensure` creates workspace dirs only (ADR 009)
+- `yerk replica materialize` is `absent → present` (ADR 027): already-present ok; worktree when main is present; clone otherwise / with `--method clone`
 - `yerk replica create` spins a session replica: **worktree** from main (default) or **clone** method (ADR 016); refuse if dest present; worktree hard-errors if main missing
+- Prepare / unprepare / destroy / composers: [ADR 027](../../design/decisions/027-project-and-replica-lifecycle.md)
 
 ### Styles (path math)
 

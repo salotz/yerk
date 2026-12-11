@@ -71,6 +71,31 @@ policy = "warn"
 default = { resolution = "Uses ${XDG_STATE_HOME}/yerk when XDG_STATE_HOME is set; otherwise ~/.local/state/yerk." }
 groups = ["state", "primary"]
 
+[env.vars.YERK__HOST]
+description = "Host overlay name for the locals library."
+long_description = "Wins over config.toml [host] name. Used as hosts/<name>/ under the library root (ADR 027)."
+type = "string"
+policy = "warn"
+default = { resolution = "Unset: [host] name, else short hostname." }
+groups = ["locals"]
+
+[env.vars.YERK__LOCALS_ROOT]
+description = "Host-local library root directory."
+long_description = "Wins over [locals].root. Default is ${YERK__CONFIG_DIR}/projects (ADR 027)."
+type = "string"
+policy = "warn"
+default = { resolution = "Uses ${YERK__CONFIG_DIR}/projects when YERK__CONFIG_DIR is set; otherwise ${XDG_CONFIG_HOME}/yerk/projects." }
+groups = ["locals"]
+
+[env.vars.YERK__LOCALS_METHOD]
+description = "How to install library files: copy or link."
+long_description = "Wins over [locals].method. Default link (absolute symlink to the library source). copy remains opt-in."
+type = "enum"
+policy = "warn"
+default = { resolution = "link" }
+values = ["copy", "link"]
+groups = ["locals"]
+
 [env.vars.YERK__WORKSPACE_STYLE]
 description = "Override [workspace].style for replica path layout."
 long_description = """

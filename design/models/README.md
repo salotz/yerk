@@ -22,7 +22,7 @@ promise). Package clause is `v1alpha1` in each directory.
 **`domain/v1alpha1/`** — catalog and host resource schemas:
 
 - `meta.cue`: wire envelope (`#APIVersion`, `#Kind`, `#ResourceMeta`)
-- `core.cue`: identity scalars, `#ProjectRef` / `#ReplicaRef`, `#ProjectSelector`
+- `core.cue`: identity scalars, `#ProjectRef` / `#ReplicaRef`, `#ProjectSelector`, `#ProjectLifecycle` / `#ReplicaLifecycle` (ADR 027)
 - `common.cue`: generic helpers (`#Warning`)
 - `catalog.cue`: `#CatalogProject`, `Project`, `Catalog`
 - `placement.cue`: `#PlacementInfo`, `#Workspace`, `#Checkout`, style spec

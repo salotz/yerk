@@ -24,6 +24,24 @@ const (
 	FileName = "state.json"
 )
 
+const (
+	ProjectDeclared  = "declared"
+	ProjectWorkspace = "workspace"
+	ProjectPrepared  = "prepared"
+	ProjectInvalid   = "invalid"
+
+	ReplicaAbsent   = "absent"
+	ReplicaPresent  = "present"
+	ReplicaPrepared = "prepared"
+	ReplicaInvalid  = "invalid"
+)
+
+// Lifecycle is classified project + replica states written by state update.
+type Lifecycle struct {
+	Project  string            `json:"project,omitempty"`
+	Replicas map[string]string `json:"replicas,omitempty"`
+}
+
 // Project holds tool-written binding for one catalog project on this host.
 type Project struct {
 	// APIVersion matches api resources (yerk/v1alpha1).
@@ -34,6 +52,8 @@ type Project struct {
 	BoundAt string `json:"boundAt,omitempty"`
 	// UpdatedAt is when the binding was last written.
 	UpdatedAt string `json:"updatedAt,omitempty"`
+	// Lifecycle is classified host FSM state (ADR 027).
+	Lifecycle *Lifecycle `json:"lifecycle,omitempty"`
 }
 
 // Dir returns the yerk state root ($XDG_STATE_HOME/yerk or YERK__STATE_DIR).
@@ -192,6 +212,7 @@ func UpdateStyle(domain, project, style string) (UpdateResult, error) {
 	if ok {
 		res.Previous = strings.TrimSpace(existing.WorkspaceStyle)
 		st.BoundAt = existing.BoundAt
+		st.Lifecycle = existing.Lifecycle
 		if res.Previous != style {
 			res.Changed = true
 		}
@@ -203,4 +224,21 @@ func UpdateStyle(domain, project, style string) (UpdateResult, error) {
 		return UpdateResult{}, err
 	}
 	return res, nil
+}
+
+// PutLifecycle writes classified lifecycle, preserving workspaceStyle and BoundAt.
+func PutLifecycle(domain, project string, lc Lifecycle) error {
+	existing, ok, err := LoadProject(domain, project)
+	if err != nil {
+		return err
+	}
+	st := Project{
+		APIVersion: api.APIVersion,
+		Lifecycle:  &lc,
+	}
+	if ok {
+		st.WorkspaceStyle = existing.WorkspaceStyle
+		st.BoundAt = existing.BoundAt
+	}
+	return SaveProject(domain, project, st)
 }

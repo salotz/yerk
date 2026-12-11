@@ -4,14 +4,24 @@
 
 Accepted (2026-10-01)
 
+Amended (2026-12-09): [ADR 027](./027-project-and-replica-lifecycle.md)
+moved public materialize under `replica`.
+
+Amended (2026-12-10): **`yerk replica materialize` is removed.** Create is
+the single checkout verb: already-present success; omitted replica →
+default; default replica always clones; worktree auto-clones the default
+replica if it is missing. No clone-the-target fallback when default is
+missing. Hidden error-alias for `yerk replica materialize` / top-level
+`yerk materialize`.
+
 ## Context
 
 Agents and session managers need yerk-mediated **session spin-out**: a new
 replica checkout under the project's effective layout without embedding
-worktree-vs-clone policy in callers. Top-level **`yerk materialize`** already
-bootstraps a replica from the **catalog remote** (git clone under the hood;
-no `clone` product alias). That verb is not the same as spinning a second
-checkout from an existing **main** hub.
+worktree-vs-clone policy in callers. **`yerk replica materialize`** (ADR 027;
+formerly top-level `yerk materialize`) bootstraps a replica (clone or
+worktree DWIM). That verb is not the same as spinning a second checkout
+from an existing **main** hub with fail-if-exists semantics.
 
 Identifiers (ADR 012), placement (ADR 013), and host paths (ADR 014) are in
 place. This ADR defines **`yerk replica create`**: method, flags,
@@ -53,7 +63,7 @@ yerk replica create yerk://domain/name/replica
   unset and no network resolution is needed for create).
 - **`worktree` method:** main checkout must be **present** (usable git
   checkout). If missing or invalid → **hard error** with an actionable message
-  (bootstrap main via `yerk materialize` first). No auto-materialize of main
+  (bootstrap main via `yerk replica materialize` first). No auto-materialize of main
   in v1.
 - **`clone` method:** does not require main; requires non-empty catalog
   `remote`.
@@ -75,8 +85,9 @@ yerk replica create yerk://domain/name/replica
   non-empty / invalid → **refuse** (error). No silent skip.
 - Optional later `--if-absent` may align with materialize's present-ok path;
   not required now.
-- Contrast: `yerk materialize` treats **already present** as success (bootstrap
-  idempotency). Create is spin-out and stays fail-if-exists for MVP.
+- Contrast: `yerk replica materialize` treats **already present** as success
+  (bootstrap idempotency; ADR 027). Create is spin-out and stays fail-if-exists
+  for MVP.
 
 ### Side effects
 
@@ -101,7 +112,8 @@ beside `Clone`.
 ## Consequences
 
 - Session managers can spin worktrees without knowing layout math.
-- Operators still use **`materialize`** for first/main (or any) remote clone.
+- Operators still use **`yerk replica materialize`** for first/main bootstrap
+  (ADR 027 DWIM).
 - Status/get/lookup see new replicas once present on disk.
 - Future: bulk create, `--if-absent`, method in host state, branch≠name.
 
@@ -112,4 +124,5 @@ beside `Clone`.
 - [013](./013-placement-policy-and-host-state.md) — placement + `replica_method`
 - [014](./014-host-local-path-model.md) — paths
 - [015](./015-get-and-lookup.md) — read surface for new replicas
+- [027](./027-project-and-replica-lifecycle.md) — machines, nest materialize, DWIM
 - [domain-and-near-term.md](../domain-and-near-term.md)

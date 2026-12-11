@@ -180,19 +180,19 @@ default_replica = "main"
 	}
 
 	out.Reset()
-	if err := cli.Execute(context.Background(), streams, []string{"workspace", "ensure"}); err == nil {
-		t.Fatal("workspace ensure with no args should require --all, --tag, or project names")
+	if err := cli.Execute(context.Background(), streams, []string{"project", "ensure"}); err == nil {
+		t.Fatal("project ensure with no args should require --all, --tag, or project names")
 	}
 
 	out.Reset()
-	if err := cli.Execute(context.Background(), streams, []string{"workspace", "ensure", "missing-one"}); err != nil {
+	if err := cli.Execute(context.Background(), streams, []string{"project", "ensure", "missing-one"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(missingWS); err != nil {
-		t.Fatalf("workspace ensure should create project workspace: %v", err)
+		t.Fatalf("project ensure should create project workspace: %v", err)
 	}
 	if _, err := os.Stat(missingReplica); !os.IsNotExist(err) {
-		t.Fatalf("workspace ensure must not create replica leaf %s (err=%v)", missingReplica, err)
+		t.Fatalf("project ensure must not create replica leaf %s (err=%v)", missingReplica, err)
 	}
 	if !strings.Contains(out.String(), missingWS) {
 		t.Fatalf("ensure output should show workspace path\n%s", out.String())
@@ -200,17 +200,17 @@ default_replica = "main"
 
 	out.Reset()
 	// Fresh missing project for --all; yerk workspace already exists from fixtures.
-	if err := cli.Execute(context.Background(), streams, []string{"workspace", "ensure", "--all"}); err != nil {
+	if err := cli.Execute(context.Background(), streams, []string{"project", "ensure", "--all"}); err != nil {
 		t.Fatal(err)
 	}
 	sAll := out.String()
 	if !strings.Contains(sAll, yerkWS) || !strings.Contains(sAll, missingWS) {
 		t.Fatalf("ensure --all should list each workspace\n%s", sAll)
 	}
-	if err := cli.Execute(context.Background(), streams, []string{"workspace", "ensure", "--all", "yerk"}); err == nil {
+	if err := cli.Execute(context.Background(), streams, []string{"project", "ensure", "--all", "yerk"}); err == nil {
 		t.Fatal("ensure --all with project names should error")
 	}
-	if err := cli.Execute(context.Background(), streams, []string{"workspace", "ensure", "--all", "--tag", "devel"}); err == nil {
+	if err := cli.Execute(context.Background(), streams, []string{"project", "ensure", "--all", "--tag", "devel"}); err == nil {
 		t.Fatal("ensure --all with --tag should error")
 	}
 
@@ -453,7 +453,7 @@ func TestBareParentCommandsShowHelp(t *testing.T) {
 	for _, args := range [][]string{
 		{"config"},
 		{"catalog"},
-		{"workspace"},
+		{"project"},
 	} {
 		t.Run(args[0], func(t *testing.T) {
 			var out bytes.Buffer
@@ -551,161 +551,6 @@ default_replica = "main"
 	}
 }
 
-func TestMaterializeSelectionErrors(t *testing.T) {
-	dir := t.TempDir()
-	cat := []byte(`
-tags = ["devel", "work"]
-
-[[projects]]
-name = "yerk"
-domain = "personal"
-remote = "git@example.com:salotz/yerk.git"
-tags = ["devel"]
-`)
-	if err := os.WriteFile(filepath.Join(dir, "catalog.toml"), cat, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	setYerkHostEnv(t, dir)
-
-	var out bytes.Buffer
-	streams := cli.IO{Out: &out, Err: &out}
-
-	cases := []struct {
-		name string
-		args []string
-		want string
-	}{
-		{"bare", []string{"materialize"}, "name a project"},
-		{"all+name", []string{"materialize", "--all", "yerk"}, "not a combination"},
-		{"tag+name", []string{"materialize", "--tag", "devel", "yerk"}, "not a combination"},
-		{"all+tag", []string{"materialize", "--all", "--tag", "devel"}, "not a combination"},
-		{"unknown-tag", []string{"materialize", "--tag", "nope"}, "unknown tag"},
-		{"empty-tag", []string{"materialize", "--tag", "work"}, "no projects matched tag"},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			err := cli.Execute(context.Background(), streams, tc.args)
-			if err == nil {
-				t.Fatal("expected error")
-			}
-			if !strings.Contains(err.Error(), tc.want) {
-				t.Fatalf("got %v want substring %q", err, tc.want)
-			}
-		})
-	}
-}
-
-func TestMaterializeAllEmptyCatalog(t *testing.T) {
-	dir := t.TempDir()
-	setYerkHostEnv(t, dir)
-	var out bytes.Buffer
-	streams := cli.IO{Out: &out, Err: &out}
-	err := cli.Execute(context.Background(), streams, []string{"materialize", "--all"})
-	if err == nil {
-		t.Fatal("expected empty catalog error")
-	}
-	if !strings.Contains(err.Error(), "empty") {
-		t.Fatalf("got %v", err)
-	}
-}
-
-func TestMaterializeBulkTagAndAll(t *testing.T) {
-	if _, err := exec.LookPath("git"); err != nil {
-		t.Skip("git not on PATH")
-	}
-	dir := t.TempDir()
-	domainRoot := filepath.Join(dir, "personal")
-	// Two bare repos as remotes.
-	remoteA := filepath.Join(dir, "remotes", "a.git")
-	remoteB := filepath.Join(dir, "remotes", "b.git")
-	initFileRemote(t, remoteA)
-	initFileRemote(t, remoteB)
-
-	alphaWS := filepath.Join(domainRoot, "devel", "alpha")
-	betaWS := filepath.Join(domainRoot, "devel", "beta")
-	cfg := []byte(`[workspace]
-style = "workspace-dir"
-
-[[projects]]
-name = "alpha"
-domain = "personal"
-path = "` + alphaWS + `"
-
-[[projects]]
-name = "beta"
-domain = "personal"
-path = "` + betaWS + `"
-`)
-	cat := []byte(`
-tags = ["devel", "work"]
-
-[[projects]]
-name = "alpha"
-domain = "personal"
-remote = "` + remoteA + `"
-default_replica = "main"
-tags = ["devel"]
-
-[[projects]]
-name = "beta"
-domain = "personal"
-remote = "` + remoteB + `"
-default_replica = "main"
-tags = ["work"]
-`)
-	if err := os.WriteFile(filepath.Join(dir, "config.toml"), cfg, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "catalog.toml"), cat, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	setYerkHostEnv(t, dir)
-
-	var out, errBuf bytes.Buffer
-	streams := cli.IO{Out: &out, Err: &errBuf}
-
-	if err := cli.Execute(context.Background(), streams, []string{"materialize", "--tag", "devel"}); err != nil {
-		t.Fatalf("materialize --tag: %v\nerr=%s\nout=%s", err, errBuf.String(), out.String())
-	}
-	alphaPath := filepath.Join(domainRoot, "devel", "alpha", "main")
-	if strings.TrimSpace(out.String()) != alphaPath {
-		t.Fatalf("materialize --tag out=%q want %q", out.String(), alphaPath)
-	}
-	if _, err := os.Stat(filepath.Join(alphaPath, ".git")); err != nil {
-		t.Fatalf("alpha checkout missing: %v", err)
-	}
-	betaPath := filepath.Join(domainRoot, "devel", "beta", "main")
-	if _, err := os.Stat(betaPath); !os.IsNotExist(err) {
-		t.Fatalf("beta should not be materialized by --tag devel")
-	}
-
-	out.Reset()
-	errBuf.Reset()
-	if err := cli.Execute(context.Background(), streams, []string{"materialize", "--tag", "work"}); err != nil {
-		t.Fatalf("materialize --tag work: %v\n%s", err, errBuf.String())
-	}
-	if !strings.Contains(out.String(), betaPath) {
-		t.Fatalf("expected beta path\n%s", out.String())
-	}
-	if _, err := os.Stat(filepath.Join(betaPath, ".git")); err != nil {
-		t.Fatalf("beta checkout missing: %v", err)
-	}
-
-	// --all on already-materialized catalog should succeed (already present).
-	out.Reset()
-	errBuf.Reset()
-	if err := cli.Execute(context.Background(), streams, []string{"materialize", "--all"}); err != nil {
-		t.Fatalf("materialize --all when present should be ok: %v\n%s", err, errBuf.String())
-	}
-	sAll := out.String()
-	if !strings.Contains(sAll, alphaPath) || !strings.Contains(sAll, betaPath) {
-		t.Fatalf("expected both paths on already-present --all\n%s", sAll)
-	}
-	if !strings.Contains(errBuf.String(), "already present") {
-		t.Fatalf("expected already present messages on stderr\n%s", errBuf.String())
-	}
-}
-
 func TestMaterializeAlreadyPresentSingle(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git not on PATH")
@@ -749,13 +594,13 @@ default_replica = "main"
 
 	var out, errBuf bytes.Buffer
 	streams := cli.IO{Out: &out, Err: &errBuf}
-	if err := cli.Execute(context.Background(), streams, []string{"materialize", "alpha"}); err != nil {
+	if err := cli.Execute(context.Background(), streams, []string{"replica", "create", "alpha"}); err != nil {
 		t.Fatalf("first materialize: %v\n%s", err, errBuf.String())
 	}
 	path := filepath.Join(domainRoot, "devel", "alpha", "main")
 	out.Reset()
 	errBuf.Reset()
-	if err := cli.Execute(context.Background(), streams, []string{"materialize", "alpha"}); err != nil {
+	if err := cli.Execute(context.Background(), streams, []string{"replica", "create", "alpha"}); err != nil {
 		t.Fatalf("second materialize should succeed: %v\n%s", err, errBuf.String())
 	}
 	if strings.TrimSpace(out.String()) != path {
@@ -815,79 +660,12 @@ default_replica = "main"
 
 	var out bytes.Buffer
 	streams := cli.IO{Out: &out, Err: &out}
-	err := cli.Execute(context.Background(), streams, []string{"materialize", "alpha"})
+	err := cli.Execute(context.Background(), streams, []string{"replica", "create", "alpha"})
 	if err == nil {
 		t.Fatal("expected error for invalid non-checkout path")
 	}
 	if !strings.Contains(err.Error(), "not a usable git checkout") {
 		t.Fatalf("got %v", err)
-	}
-}
-
-func TestMaterializeAllFresh(t *testing.T) {
-	if _, err := exec.LookPath("git"); err != nil {
-		t.Skip("git not on PATH")
-	}
-	dir := t.TempDir()
-	domainRoot := filepath.Join(dir, "personal")
-	remoteA := filepath.Join(dir, "remotes", "a.git")
-	remoteB := filepath.Join(dir, "remotes", "b.git")
-	initFileRemote(t, remoteA)
-	initFileRemote(t, remoteB)
-
-	alphaWS := filepath.Join(domainRoot, "devel", "alpha")
-	betaWS := filepath.Join(domainRoot, "devel", "beta")
-	cfg := []byte(`[workspace]
-style = "workspace-dir"
-
-[[projects]]
-name = "alpha"
-domain = "personal"
-path = "` + alphaWS + `"
-
-[[projects]]
-name = "beta"
-domain = "personal"
-path = "` + betaWS + `"
-`)
-	cat := []byte(`
-tags = []
-
-[[projects]]
-name = "alpha"
-domain = "personal"
-remote = "` + remoteA + `"
-default_replica = "main"
-
-[[projects]]
-name = "beta"
-domain = "personal"
-remote = "` + remoteB + `"
-default_replica = "main"
-`)
-	if err := os.WriteFile(filepath.Join(dir, "config.toml"), cfg, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "catalog.toml"), cat, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	setYerkHostEnv(t, dir)
-
-	var out, errBuf bytes.Buffer
-	streams := cli.IO{Out: &out, Err: &errBuf}
-	if err := cli.Execute(context.Background(), streams, []string{"materialize", "--all"}); err != nil {
-		t.Fatalf("materialize --all: %v\n%s", err, errBuf.String())
-	}
-	s := out.String()
-	alphaPath := filepath.Join(domainRoot, "devel", "alpha", "main")
-	betaPath := filepath.Join(domainRoot, "devel", "beta", "main")
-	if !strings.Contains(s, alphaPath) || !strings.Contains(s, betaPath) {
-		t.Fatalf("materialize --all paths:\n%s", s)
-	}
-	for _, p := range []string{alphaPath, betaPath} {
-		if _, err := os.Stat(filepath.Join(p, ".git")); err != nil {
-			t.Fatalf("%s missing .git: %v", p, err)
-		}
 	}
 }
 
@@ -1249,29 +1027,13 @@ default_replica = "main"
 	var out, errBuf bytes.Buffer
 	streams := cli.IO{Out: &out, Err: &errBuf}
 
-	// worktree without main → hard error
-	err := cli.Execute(context.Background(), streams, []string{"replica", "create", "alpha", "feat"})
-	if err == nil {
-		t.Fatal("expected main missing error")
-	}
-	if !strings.Contains(err.Error(), "main replica") {
-		t.Fatalf("got %v", err)
-	}
-
-	// materialize main hub
-	out.Reset()
-	errBuf.Reset()
-	if err := cli.Execute(context.Background(), streams, []string{"materialize", "alpha"}); err != nil {
-		t.Fatalf("materialize main: %v\n%s", err, errBuf.String())
-	}
-	mainPath := filepath.Join(alphaWS, "main")
-
-	// worktree create
+	// worktree without main → clone default replica first
 	out.Reset()
 	errBuf.Reset()
 	if err := cli.Execute(context.Background(), streams, []string{"replica", "create", "alpha", "feat"}); err != nil {
-		t.Fatalf("replica create worktree: %v\n%s", err, errBuf.String())
+		t.Fatalf("replica create worktree bootstrap: %v\n%s", err, errBuf.String())
 	}
+	mainPath := filepath.Join(alphaWS, "main")
 	featPath := filepath.Join(alphaWS, "feat")
 	if strings.TrimSpace(out.String()) != featPath {
 		t.Fatalf("out=%q want %q", out.String(), featPath)
@@ -1283,18 +1045,17 @@ default_replica = "main"
 		t.Fatalf("feat worktree missing: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(mainPath, ".git")); err != nil {
-		t.Fatalf("main should remain: %v", err)
+		t.Fatalf("main should be bootstrapped: %v", err)
 	}
 
-	// refuse already present
+	// already present → success
 	out.Reset()
 	errBuf.Reset()
-	err = cli.Execute(context.Background(), streams, []string{"replica", "create", "alpha/feat"})
-	if err == nil {
-		t.Fatal("expected already present error")
+	if err := cli.Execute(context.Background(), streams, []string{"replica", "create", "alpha/feat"}); err != nil {
+		t.Fatalf("already present: %v", err)
 	}
-	if !strings.Contains(err.Error(), "already present") {
-		t.Fatalf("got %v", err)
+	if !strings.Contains(errBuf.String(), "already present") {
+		t.Fatalf("stderr %s", errBuf.String())
 	}
 
 	// clone method (independent remote checkout)
@@ -1535,7 +1296,7 @@ tags = ["work"]
 	var out bytes.Buffer
 	streams := cli.IO{Out: &out, Err: &out}
 
-	if err := cli.Execute(context.Background(), streams, []string{"workspace", "ensure", "--tag", "devel"}); err != nil {
+	if err := cli.Execute(context.Background(), streams, []string{"project", "ensure", "--tag", "devel"}); err != nil {
 		t.Fatalf("ensure --tag: %v\n%s", err, out.String())
 	}
 	if _, err := os.Stat(alphaWS); err != nil {
@@ -1553,14 +1314,14 @@ tags = ["work"]
 		args []string
 		want string
 	}{
-		{"tag+name", []string{"workspace", "ensure", "--tag", "devel", "alpha"}, "not a combination"},
-		{"all+tag", []string{"workspace", "ensure", "--all", "--tag", "devel"}, "not a combination"},
-		{"domain+name", []string{"workspace", "ensure", "--domain", "personal", "alpha"}, "not a combination"},
-		{"all+domain", []string{"workspace", "ensure", "--all", "--domain", "personal"}, "not a combination"},
-		{"tag+domain", []string{"workspace", "ensure", "--tag", "devel", "--domain", "personal"}, "not a combination"},
-		{"unknown-tag", []string{"workspace", "ensure", "--tag", "nope"}, "unknown tag"},
-		{"empty-tag", []string{"workspace", "ensure", "--tag", "work"}, "no projects matched tag"},
-		{"empty-domain", []string{"workspace", "ensure", "--domain", "missing"}, "no projects matched domain"},
+		{"tag+name", []string{"project", "ensure", "--tag", "devel", "alpha"}, "not a combination"},
+		{"all+tag", []string{"project", "ensure", "--all", "--tag", "devel"}, "not a combination"},
+		{"domain+name", []string{"project", "ensure", "--domain", "personal", "alpha"}, "not a combination"},
+		{"all+domain", []string{"project", "ensure", "--all", "--domain", "personal"}, "not a combination"},
+		{"tag+domain", []string{"project", "ensure", "--tag", "devel", "--domain", "personal"}, "not a combination"},
+		{"unknown-tag", []string{"project", "ensure", "--tag", "nope"}, "unknown tag"},
+		{"empty-tag", []string{"project", "ensure", "--tag", "work"}, "no projects matched tag"},
+		{"empty-domain", []string{"project", "ensure", "--domain", "missing"}, "no projects matched domain"},
 	}
 	// empty-tag needs a declared tag with zero members — recreate catalog
 	catEmpty := []byte(`
@@ -1632,7 +1393,7 @@ tags = ["devel"]
 
 	var out bytes.Buffer
 	streams := cli.IO{Out: &out, Err: &out}
-	if err := cli.Execute(context.Background(), streams, []string{"workspace", "ensure", "--domain", "personal"}); err != nil {
+	if err := cli.Execute(context.Background(), streams, []string{"project", "ensure", "--domain", "personal"}); err != nil {
 		t.Fatalf("ensure --domain: %v\n%s", err, out.String())
 	}
 	if _, err := os.Stat(alphaWS); err != nil {

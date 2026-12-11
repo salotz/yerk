@@ -10,6 +10,11 @@
 #   project-dir   → <dir(workspace)>/<name>__<replica> e.g. …/example__main
 style = "workspace-dir"
 
+# Optional host-local library (ADR 027). Default method is link.
+# [locals]
+# root = "~/.config/yerk/projects"
+# method = "link"
+
 # Optional domain roots (ADR 014). Catalog projects default to <root>/<name>
 # with no per-project path row. Point the root at the common parent of
 # workspaces (often a host "devel" tree), not necessarily the domain home.

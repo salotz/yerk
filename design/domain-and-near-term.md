@@ -1,6 +1,7 @@
 # Domain language and near-term behavior
 
-Status: **draft accepted for near-term** (operator design session 2026-09-25).
+Status: **draft accepted for near-term** (operator design session 2026-09-25;
+lifecycle 2026-12-09, [ADR 027](./decisions/027-project-and-replica-lifecycle.md)).
 
 Source: idea note `software-project-management-tool`, `design/goals.md`,
 PRJX (RFC 28), host domains (RFC 25), and this workshop.
@@ -35,7 +36,8 @@ It speaks PRJX vocabulary; it does not redefine the PRJX spec.
 | **Replica distinguisher** | Token separating replicas of the same project (often default branch short name).                                                                                                                                              |
 | **Change status**         | Observed git dirtiness / sync flags for a replica.                                                                                                                                                                            |
 | **Presence status**       | Whether the expected replica path is missing, present, or invalid on disk.                                                                                                                                                    |
-| **Local (config)**        | Host/replica-only files staged into a checkout (PRJX `.local` / RFC 26), plus host-only git config (e.g. LFS skip-smudge). Named for later; out of near-term behavior. See plan `host-local-staging`.                         |
+| **Lifecycle**             | Host FSM for a cataloged project (`declared` \| `workspace` \| `prepared` \| `invalid`) and each replica (`absent` \| `present` \| `prepared` \| `invalid`). Orthogonal to change status. Classify via `yerk state update` (ADR 027). |
+| **Local (config)**        | Host-only files installed from the **locals library** into a workspace or replica on **prepare**, plus optional git-config (LFS skip-smudge). Library layout ADR 027. Not a user-facing `yerk locals` command.                 |
 
 ### Avoid conflating
 
@@ -46,6 +48,11 @@ It speaks PRJX vocabulary; it does not redefine the PRJX spec.
 - Tag ≠ domain.
 - `yerk` ≠ PRJX (tool vs spec).
 - **Checkout** is avoided as a product verb; it overloaded too many actions.
+- **Presence ≠ lifecycle.** Presence is missing/present/invalid on a path.
+  Lifecycle adds `declared` / `workspace` / `prepared` / `absent` and the
+  prepare edge. Drift of host-local bytes is not a state.
+- **Hooks are not states.** User scripts may run on transitions later;
+  preparing is the process of going to `prepared`.
 
 ---
 
@@ -57,21 +64,29 @@ It speaks PRJX vocabulary; it does not redefine the PRJX spec.
 | List / show states | status (read model) | `yerk status` multi-project overall; `status <project>` all live replicas; `status <project> <replica>` one row; `--tag`; change on by default (`--presence-only` opt-out) |
 | Path math only | resolve | `yerk path` (alias: `resolve`); bare name → workspace, +replica → checkout; `path --all` live URI↔path dump (ADR 025) |
 | Create project workspace dir | materialize workspace | `yerk workspace ensure <proj>…` \| `--all` \| `--tag` |
-| Create replica via git | materialize replica | `yerk materialize <id> [replica]` \| `--all` \| `--tag` |
-| Session replica spin-out | create replica | `yerk replica create <id> <replica>` (`--method worktree\|clone`; ADR 016) |
+| Prepare / unprepare workspace | prepare workspace | `yerk workspace prepare` / `unprepare` (ADR 027) |
+| Destroy workspace | destroy workspace | `yerk workspace destroy` (cascade replicas; `--workspace-only` refuses if any remain; ADR 027) |
+| Create replica via git | materialize replica | `yerk replica materialize <id> [replica]` \| `--all` \| `--tag` (ADR 027; DWIM worktree if main present) |
+| Session replica spin-out | create replica | `yerk replica create <id> <replica>` (`--method worktree\|clone`; fail-if-exists; ADR 016) |
+| Prepare / unprepare replica | prepare replica | `yerk replica prepare` / `unprepare` (host-locals + optional LFS skip-smudge) |
+| Destroy replica | destroy replica | `yerk replica destroy` (from any replica state) |
+| Happy path (story 1) | project ready | `yerk project ready <id>` — ensure → prepare → create default replica → replica prepare |
+| Happy path (story 2) | replica ready | `yerk replica ready <id> <replica>` — create (idempotent) → replica prepare |
+| Classify lifecycle + rebind | update state | `yerk state update [id …]` (not a checkout mutator; no top-level `yerk update`) |
 | Workspace styles | layout path math | `workspace-dir`, `project-dir`, `name-tags` (+ optional main_dir/replica_dir; ADR 018) |
 | Read git state | probe change status | part of status (opt-out flag); not a separate default verb |
 | Universal read | get / lookup | `yerk get <id>`; `yerk lookup <path>` → URI (default); full resource `--output json` (ADR 015) |
 | Explain placement | resolve config | `yerk config resolve <project-id>` (contribution stack; ADR 013) |
 | Agent context dump | context | `yerk context`; `yerk context dir [path]` (ADR 017) |
 | Sync | pull / push | later — **design semantics first** (no stub CLI) |
-| Apply host-local files | stage locals | later (files + git-config such as LFS skip-smudge; plan `host-local-staging`) |
 
 Materialize **workspace** (`yerk workspace ensure`) and materialize **replica**
-(`yerk materialize`) are always separate steps in the model. Session spin-out
-(`yerk replica create`) is a third path: worktree from main or clone-method
-from remote (not bulk materialize). Product CLI does
+(`yerk replica materialize`) are always separate steps in the model. Session
+spin-out (`yerk replica create`) is a third path: worktree from main or
+clone-method from remote (not bulk materialize). Composers (`project ready`,
+`replica ready`) walk those atoms plus **prepare**. Product CLI does
 not use a top-level `clone` command (git still runs `git clone` under the hood).
+Top-level `yerk materialize` is a hidden error-alias only (ADR 027).
 
 ### Project selection (bulk)
 
@@ -80,10 +95,10 @@ Commands that act on **many** projects share one selection model (ADR 010, ADR 0
 | Selector | Meaning | Near-term |
 | --- | --- | --- |
 | (default / all catalog) | Every `[[projects]]` row | `yerk status` with no filter |
-| `--tag <name>` | Projects that list declared tag `<name>` | `status --tag`; `materialize --tag`; `workspace ensure --tag` |
-| `--domain <name>` | Projects with catalog `domain == <name>` | `status --domain`; `materialize --domain`; `workspace ensure --domain` |
-| project id args | Explicit subset (ADR 012 forms) | `workspace ensure <id>…`, `materialize <id>` |
-| `--all` | Explicit full catalog (opt-in bulk mutate) | `workspace ensure --all`, `materialize --all` |
+| `--tag <name>` | Projects that list declared tag `<name>` | `status --tag`; `replica materialize --tag`; `workspace ensure --tag` |
+| `--domain <name>` | Projects with catalog `domain == <name>` | `status --domain`; `replica materialize --domain`; `workspace ensure --domain` |
+| project id args | Explicit subset (ADR 012 forms) | `workspace ensure <id>…`, `replica materialize <id>` |
+| `--all` | Explicit full catalog (opt-in bulk mutate) | `workspace ensure --all`, `replica materialize --all` |
 
 Rules:
 
@@ -91,11 +106,11 @@ Rules:
 - `--domain` matches catalog identity domain (not a closed vocabulary; not
   `[domains]` host roots).
 - Declared tag or domain with zero projects → empty match (not an error) for
-  **read** ops (`status`); **mutate** ops (`materialize`, `workspace ensure`)
-  refuse empty selection.
+  **read** ops (`status`); **mutate** ops (`replica materialize`,
+  `workspace ensure`) refuse empty selection.
 - For mutate commands that support bulk: project args, `--all`, `--tag`, and
   `--domain` are mutually exclusive (one selector), including
-  `workspace ensure` (ADR 009).
+  `workspace ensure` (ADR 009) and `replica materialize` (ADR 027).
 - Implementation path: `Catalog.SelectByTag` / `SelectByDomain` +
   `resolveBulkProjectSelection` / materialize selection helper.
 
@@ -299,18 +314,21 @@ In scope:
 1. **Status** — project vs replica scopes; workspace-oriented project view;
    **change on by default** (opt-out); serial then parallel probes.
 2. **Tag vocabulary + bulk select** — closed catalog `tags`; `status` /
-   `materialize` / `workspace ensure --tag` (ADR 010).
+   `replica materialize` / `workspace ensure --tag` (ADR 010).
 3. **Ensure** project workspace directories (ADR 009).
-4. **Materialize** default-branch replica (ex-clone; no alias).
+4. **Materialize** default-branch replica (`yerk replica materialize`; ADR 027).
 5. **Resolve** paths (`yerk path`).
 6. **Explicit API resources** — typed model + `--output json|yaml|table`
    (ADR 011/019); `yerk get` / lookup / context shipped.
 7. **Push/pull design** before any sync CLI (follow-on plan).
+8. **Lifecycle** (ADR 027) — classify via `state update`; prepare/unprepare;
+   destroy; composers `project ready` / `replica ready`.
 
 Explicitly out of near-term (or blocked):
 
-- Local config staging, FS watch daemon, port/resource tracking, mutagen, bulk
-  domain-tree mapping, monorepo presets, `register` mutation UX.
+- Hook runner (direnv/mise/editor adapters), FS watch daemon, port/resource
+  tracking, mutagen, bulk domain-tree mapping, monorepo presets, `register`
+  mutation UX.
 - **Shipping `pull`/`push`** before sync semantics are designed.
 - Do not ship unimplemented CLI stubs; add commands when behavior exists.
 
@@ -332,7 +350,7 @@ Principles:
 1. Catalog = *what*; config = *how on this host*.
 2. Layout is pure (no git, no network).
 3. Only the git adapter talks to git.
-4. Materialize workspace ≠ materialize replica ≠ stage locals (later).
+4. Materialize workspace ≠ materialize replica ≠ prepare (host-locals).
 5. Status is a read model: join(catalog, resolve, presence[, change]) → api
    status resources.
 6. No daemon in near-term.

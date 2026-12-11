@@ -4,9 +4,10 @@ Status: **draft**
 
 ## When
 
-`yerk workspace ensure` / `materialize` **bind once**. If ambient placement
-later changes (host config, dir-local, env) and you want the **binding** to
-match again, run an explicit refresh — ambient drift alone only **warns**.
+`yerk workspace ensure` / `replica materialize` **bind once**. `yerk state
+update` also **classifies** project/replica lifecycle from disk (ADR 027).
+If ambient placement later changes and you want the **binding** to match
+again, run an explicit refresh — ambient drift alone only **warns**.
 
 ## Command name
 

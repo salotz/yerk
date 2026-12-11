@@ -136,19 +136,23 @@ const (
 // DefaultReplicaMethod is used when catalog and CLI leave method unset.
 const DefaultReplicaMethod = MethodWorktree
 
-// CreateReplicaOptions controls yerk replica create (ADR 016).
+// CreateReplicaOptions controls yerk replica create.
 type CreateReplicaOptions struct {
 	// Method is worktree|clone. Empty → catalog replica_method → DefaultReplicaMethod.
 	Method string
 	// CLIStyle is explicit --workspace-style (also set on Resolver.CLIStyle).
 	CLIStyle string
+	// Network allows DefaultReplicaName to use ls-remote when replica is omitted.
+	Network bool
 }
 
 // CreateReplicaResult is the outcome of a successful create.
 type CreateReplicaResult struct {
-	Path   string
-	Method string
-	Main   string // main replica path when method is worktree; empty for clone
+	Path           string
+	Replica        string
+	Method         string
+	Main           string // main replica path when method is worktree; empty for clone
+	AlreadyPresent bool
 }
 
 // ResolveReplicaMethod picks worktree|clone (CLI → catalog → default).
@@ -168,15 +172,20 @@ func ResolveReplicaMethod(cliMethod, catalogMethod string) (string, error) {
 	}
 }
 
-// CreateReplica spins out a new replica under the project layout (ADR 016).
-// Destination must not already be present; worktree requires main present.
+// CreateReplica is absent→present (already-present success).
+// Default method is worktree. Creating the default replica always clones.
+// Worktree of another replica clones the default replica first if it is missing.
 func (r Resolver) CreateReplica(ctx context.Context, p config.Project, replica string, opts CreateReplicaOptions) (CreateReplicaResult, error) {
-	replica = strings.TrimSpace(replica)
-	if replica == "" {
-		return CreateReplicaResult{}, fmt.Errorf("replica distinguisher required")
-	}
 	if opts.CLIStyle != "" {
 		r.CLIStyle = opts.CLIStyle
+	}
+	replica = strings.TrimSpace(replica)
+	var err error
+	if replica == "" {
+		replica, err = r.DefaultReplicaName(ctx, p, opts.Network)
+		if err != nil {
+			return CreateReplicaResult{}, err
+		}
 	}
 
 	method, err := ResolveReplicaMethod(opts.Method, p.ReplicaMethod)
@@ -191,75 +200,92 @@ func (r Resolver) CreateReplica(ctx context.Context, p config.Project, replica s
 
 	switch presence.Classify(dest) {
 	case presence.Present:
-		return CreateReplicaResult{}, fmt.Errorf("replica %q already present at %s (refuse; no --if-absent yet)", replica, dest)
+		if err := r.BindOnInit(p); err != nil {
+			return CreateReplicaResult{}, fmt.Errorf("bind state: %w", err)
+		}
+		_ = r.writeLifecycle(p)
+		return CreateReplicaResult{Path: dest, Replica: replica, AlreadyPresent: true}, nil
 	case presence.Invalid:
 		return CreateReplicaResult{}, fmt.Errorf("replica path exists but is not a usable git checkout: %s", dest)
 	}
 
-	// Missing path may still be an empty or non-empty non-git dir handled by gitcmd.
+	mainName := strings.TrimSpace(p.DefaultReplica)
+	if mainName == "" {
+		mainName = FallbackReplica
+	}
+	explicit := strings.TrimSpace(opts.Method)
+
+	if replica == mainName {
+		if explicit == MethodWorktree {
+			return CreateReplicaResult{}, fmt.Errorf("cannot worktree the default replica %q onto itself; omit --method or use clone", replica)
+		}
+		return r.cloneReplica(ctx, p, replica, dest, true)
+	}
+
+	if method == MethodClone {
+		return r.cloneReplica(ctx, p, replica, dest, false)
+	}
+
+	mainPath, err := r.ReplicaPath(p, mainName)
+	if err != nil {
+		return CreateReplicaResult{}, err
+	}
+	switch presence.Classify(mainPath) {
+	case presence.Missing:
+		if _, err := r.CreateReplica(ctx, p, mainName, CreateReplicaOptions{
+			Method:   MethodClone,
+			CLIStyle: opts.CLIStyle,
+			Network:  opts.Network,
+		}); err != nil {
+			return CreateReplicaResult{}, err
+		}
+	case presence.Invalid:
+		return CreateReplicaResult{}, fmt.Errorf(
+			"default replica %q is not a usable git checkout at %s", mainName, mainPath)
+	}
 	if err := workspace.EnsureParents(dest); err != nil {
 		return CreateReplicaResult{}, err
 	}
-
-	out := CreateReplicaResult{Path: dest, Method: method}
-
-	switch method {
-	case MethodWorktree:
-		mainName := strings.TrimSpace(p.DefaultReplica)
-		if mainName == "" {
-			mainName = FallbackReplica
-		}
-		mainPath, err := r.ReplicaPath(p, mainName)
-		if err != nil {
-			return CreateReplicaResult{}, err
-		}
-		out.Main = mainPath
-		switch presence.Classify(mainPath) {
-		case presence.Present:
-			// ok
-		case presence.Missing:
-			return CreateReplicaResult{}, fmt.Errorf(
-				"main replica %q is missing at %s; materialize it first (yerk materialize %s %s) before worktree create",
-				mainName, mainPath, p.ID(), mainName)
-		default:
-			return CreateReplicaResult{}, fmt.Errorf(
-				"main replica %q is not a usable git checkout at %s; fix or re-materialize before worktree create",
-				mainName, mainPath)
-		}
-		if replica == mainName {
-			return CreateReplicaResult{}, fmt.Errorf(
-				"cannot create worktree for main replica name %q; use yerk materialize for the hub checkout",
-				replica)
-		}
-		if r.Git == nil {
-			return CreateReplicaResult{}, fmt.Errorf("git runner required")
-		}
-		if err := r.Git.WorktreeAdd(ctx, mainPath, dest, replica); err != nil {
-			return CreateReplicaResult{}, err
-		}
-	case MethodClone:
-		if strings.TrimSpace(p.Remote) == "" {
-			return CreateReplicaResult{}, fmt.Errorf("project %q has empty remote", p.ID())
-		}
-		if r.Git == nil {
-			return CreateReplicaResult{}, fmt.Errorf("git runner required")
-		}
-		// Clone remote default HEAD (session names rarely exist on the remote),
-		// then ensure local branch matches the replica distinguisher (ADR 016).
-		if err := r.Git.Clone(ctx, p.Remote, dest, ""); err != nil {
-			return CreateReplicaResult{}, err
-		}
-		if err := r.Git.EnsureBranch(ctx, dest, replica); err != nil {
-			return CreateReplicaResult{}, err
-		}
-	default:
-		return CreateReplicaResult{}, fmt.Errorf("unknown replica method %q", method)
+	if r.Git == nil {
+		return CreateReplicaResult{}, fmt.Errorf("git runner required")
 	}
-
+	if err := r.Git.WorktreeAdd(ctx, mainPath, dest, replica); err != nil {
+		return CreateReplicaResult{}, err
+	}
 	if err := r.BindOnInit(p); err != nil {
 		return CreateReplicaResult{}, fmt.Errorf("bind state: %w", err)
 	}
-	return out, nil
+	_ = r.writeLifecycle(p)
+	return CreateReplicaResult{Path: dest, Replica: replica, Method: MethodWorktree, Main: mainPath}, nil
+}
+
+func (r Resolver) cloneReplica(ctx context.Context, p config.Project, replica, dest string, hub bool) (CreateReplicaResult, error) {
+	if strings.TrimSpace(p.Remote) == "" {
+		return CreateReplicaResult{}, fmt.Errorf("project %q has empty remote", p.ID())
+	}
+	if r.Git == nil {
+		return CreateReplicaResult{}, fmt.Errorf("git runner required")
+	}
+	if err := workspace.EnsureParents(dest); err != nil {
+		return CreateReplicaResult{}, err
+	}
+	branch := ""
+	if hub {
+		branch = replica
+	}
+	if err := r.Git.Clone(ctx, p.Remote, dest, branch); err != nil {
+		return CreateReplicaResult{}, err
+	}
+	if !hub {
+		if err := r.Git.EnsureBranch(ctx, dest, replica); err != nil {
+			return CreateReplicaResult{}, err
+		}
+	}
+	if err := r.BindOnInit(p); err != nil {
+		return CreateReplicaResult{}, fmt.Errorf("bind state: %w", err)
+	}
+	_ = r.writeLifecycle(p)
+	return CreateReplicaResult{Path: dest, Replica: replica, Method: MethodClone}, nil
 }
 
 // BindOnInit writes host project state on first ensure/materialize (ADR 013).
@@ -315,6 +341,9 @@ func (r Resolver) UpdateState(p config.Project) (UpdateStateResult, error) {
 	}
 	ur, err := state.UpdateStyle(p.Domain, p.Name, style)
 	if err != nil {
+		return UpdateStateResult{}, err
+	}
+	if err := r.writeLifecycle(p); err != nil {
 		return UpdateStateResult{}, err
 	}
 	return UpdateStateResult{

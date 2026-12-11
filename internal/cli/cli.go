@@ -18,7 +18,6 @@ import (
 	"github.com/salotz/yerk/internal/envvars"
 	"github.com/salotz/yerk/internal/gitcmd"
 	"github.com/salotz/yerk/internal/id"
-	"github.com/salotz/yerk/internal/presence"
 	"github.com/salotz/yerk/internal/project"
 	"github.com/salotz/yerk/internal/state"
 	"github.com/salotz/yerk/internal/version"
@@ -37,6 +36,46 @@ type IO struct {
 // DefaultIO uses the process stdio streams.
 func DefaultIO() IO {
 	return IO{In: os.Stdin, Out: os.Stdout, Err: os.Stderr}
+}
+
+func isInteractive(in io.Reader) bool {
+	f, ok := in.(*os.File)
+	if !ok || f == nil {
+		return false
+	}
+	fi, err := f.Stat()
+	if err != nil {
+		return false
+	}
+	return fi.Mode()&os.ModeCharDevice != 0
+}
+
+func confirmDestroy(streams IO, force bool) func(string) error {
+	if force {
+		return nil
+	}
+	return func(msg string) error {
+		if !isInteractive(streams.In) {
+			return fmt.Errorf("%s; pass --force to skip confirmation", msg)
+		}
+		errW := streams.Err
+		if errW == nil {
+			errW = os.Stderr
+		}
+		fmt.Fprintf(errW, "%s\nType yes to destroy: ", msg)
+		sc := bufio.NewScanner(streams.In)
+		if !sc.Scan() {
+			if err := sc.Err(); err != nil {
+				return err
+			}
+			return errors.New("destroy aborted")
+		}
+		ans := strings.ToLower(strings.TrimSpace(sc.Text()))
+		if ans != "yes" {
+			return errors.New("destroy aborted")
+		}
+		return nil
+	}
 }
 
 // NewRoot builds the root cobra command.
@@ -60,8 +99,7 @@ func NewRoot(streams IO) *cobra.Command {
 	root.AddCommand(newLookupCmd(streams))
 	root.AddCommand(newProjectCmd(streams))
 	root.AddCommand(newReplicaCmd(streams))
-	root.AddCommand(newWorkspaceCmd(streams))
-	root.AddCommand(newMaterializeCmd(streams))
+	root.AddCommand(newMaterializeAliasCmd())
 	root.AddCommand(newStateCmd(streams))
 	root.AddCommand(newConfigCmd(streams))
 	root.AddCommand(newContextCmd(streams))
@@ -541,11 +579,16 @@ See also: yerk project lookup, yerk replica lookup, yerk get, yerk path --all.`,
 func newProjectCmd(streams IO) *cobra.Command {
 	root := &cobra.Command{
 		Use:   "project",
-		Short: "Project-scoped get and lookup",
-		Long: withEnv(`Project-scoped reads (ADR 015).
+		Short: "Project-scoped layout, locals, ready, and reads",
+		Long: withEnv(`Project-scoped commands (ADR 015, ADR 027).
 
-  yerk project get <project-id>       → project info
-  yerk project lookup <path>          → project info for a path under its workspace
+  yerk project ensure <project-id>...  mkdir project workspace dirs
+  yerk project prepare / unprepare
+  yerk project destroy                 cascade replicas; --workspace-only to refuse
+  yerk project ready <project-id>      ensure, prepare, create default replica, prepare replica
+  yerk project get / lookup
+
+Replica checkouts: yerk replica create.
 
 Universal forms: yerk get, yerk lookup.`, "project"),
 		RunE: requireSubcommand,
@@ -553,6 +596,11 @@ Universal forms: yerk get, yerk lookup.`, "project"),
 	root.AddCommand(newProjectGetCmd(streams))
 	root.AddCommand(newProjectLookupCmd(streams))
 	root.AddCommand(newProjectSubprojectsCmd(streams))
+	root.AddCommand(newProjectEnsureCmd(streams))
+	root.AddCommand(newProjectPrepareCmd(streams))
+	root.AddCommand(newProjectUnprepareCmd(streams))
+	root.AddCommand(newProjectDestroyCmd(streams))
+	root.AddCommand(newProjectReadyCmd(streams))
 	return root
 }
 
@@ -662,23 +710,26 @@ Every live replica is scanned. For one replica: yerk replica subprojects.`, "pro
 func newReplicaCmd(streams IO) *cobra.Command {
 	root := &cobra.Command{
 		Use:   "replica",
-		Short: "Replica get, lookup, and create",
-		Long: withEnv(`Replica-scoped commands (ADR 015, ADR 016).
+		Short: "Replica get, lookup, create, prepare, destroy",
+		Long: withEnv(`Replica-scoped commands (ADR 015, ADR 016, ADR 027).
 
   yerk replica get <project-id> <replica>
-  yerk replica get <project-id>/<replica>
-  yerk replica lookup <path>
-  yerk replica create <project-id> <replica>
-  yerk replica create <project-id>/<replica>
+  yerk replica create <project-id> [replica]
+  yerk replica prepare / unprepare / destroy
+  yerk replica ready <project-id> <replica>
 
-Universal reads: yerk get, yerk lookup.
-Bootstrap from remote: yerk materialize (not create).`, "replica"),
+Universal reads: yerk get, yerk lookup.`, "replica"),
 		RunE: requireSubcommand,
 	}
 	root.AddCommand(newReplicaGetCmd(streams))
 	root.AddCommand(newReplicaLookupCmd(streams))
 	root.AddCommand(newReplicaSubprojectsCmd(streams))
+	root.AddCommand(newReplicaMaterializeAliasCmd())
 	root.AddCommand(newReplicaCreateCmd(streams))
+	root.AddCommand(newReplicaPrepareCmd(streams))
+	root.AddCommand(newReplicaUnprepareCmd(streams))
+	root.AddCommand(newReplicaDestroyCmd(streams))
+	root.AddCommand(newReplicaReadyCmd(streams))
 	return root
 }
 
@@ -689,31 +740,22 @@ func newReplicaCreateCmd(streams IO) *cobra.Command {
 	)
 	cmd := &cobra.Command{
 		Use:   "create <project-id> [replica]",
-		Short: "Create a replica checkout (worktree or clone method)",
-		Long: withEnv(`Spin out a new replica under the project workspace layout (ADR 016).
+		Short: "Create a replica checkout (idempotent)",
+		Long: withEnv(`Create a replica checkout under the project workspace (ADR 016/027).
 
+  yerk replica create <project-id>              → default replica (clone)
   yerk replica create <project-id> <replica>
   yerk replica create <project-id>/<replica>
-  yerk replica create yerk://domain/name/replica
 
-Methods:
-  worktree (default) — git worktree add from the main replica hub
-  clone              — git clone of the catalog remote at the style path
+Already present → success. Invalid dest → error.
 
-Method sources (CLI wins): --method → catalog replica_method → worktree.
+Methods (--method → catalog replica_method → worktree):
+  worktree — git worktree from the default replica; clones the default replica first if missing
+  clone    — independent git clone of the catalog remote
 
-worktree requires the main replica (default_replica or "main") to already be
-present. Materialize main first if missing — create does not auto-bootstrap.
+Creating the default replica always clones (cannot worktree onto itself).
 
-Replica distinguisher is required (no default expansion). Destination must not
-already be a usable checkout (refuse; unlike materialize's already-present ok).
-
---workspace-style is explicit placement for this invoke (errors if contradicts
-bound state). On success, binds host project state on first init.
-
-Prints the absolute replica path on stdout.
-
-See also: yerk materialize, yerk replica get, yerk path.`, "replica create"),
+Prints the absolute replica path on stdout.`, "replica create"),
 		Args: cobra.RangeArgs(1, 2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			_, cat, res, err := loadResolver(streams)
@@ -725,18 +767,24 @@ See also: yerk materialize, yerk replica get, yerk path.`, "replica create"),
 			if err != nil {
 				return err
 			}
-			if !ref.IsReplica() {
-				return errors.New("replica create: replica distinguisher required (id third segment or second argument)")
+			replica := ""
+			if ref.IsReplica() {
+				replica = ref.Replica
 			}
 			ctx := cmd.Context()
-			result, err := res.CreateReplica(ctx, p, ref.Replica, project.CreateReplicaOptions{
+			result, err := res.CreateReplica(ctx, p, replica, project.CreateReplicaOptions{
 				Method:   methodFlag,
 				CLIStyle: styleFlag,
+				Network:  true,
 			})
 			if err != nil {
 				return err
 			}
-			fmt.Fprintf(streams.Err, "created %s replica %s via %s -> %s\n", p.ID(), ref.Replica, result.Method, result.Path)
+			if result.AlreadyPresent {
+				fmt.Fprintf(streams.Err, "already present %s replica %s -> %s\n", p.ID(), result.Replica, result.Path)
+			} else {
+				fmt.Fprintf(streams.Err, "created %s replica %s via %s -> %s\n", p.ID(), result.Replica, result.Method, result.Path)
+			}
 			fmt.Fprintln(streams.Out, result.Path)
 			return nil
 		},
@@ -1167,26 +1215,7 @@ func printSubprojectList(w io.Writer, items []api.SubprojectInfo, output string)
 	return tw.Flush()
 }
 
-func newWorkspaceCmd(streams IO) *cobra.Command {
-	root := &cobra.Command{
-		Use:   "workspace",
-		Short: "Project workspace operations (layout dirs; not git checkouts)",
-		Long: withEnv(`Operate on project workspace directories (the folders that own replicas).
-
-Subcommands create or inspect layout only. They do not create replica
-checkouts — use yerk materialize for that.
-
-  yerk workspace ensure <project-id>...   mkdir named project workspace dirs
-  yerk workspace ensure --all             mkdir every catalog project workspace
-  yerk workspace ensure --tag <name>      mkdir workspaces for projects with tag
-  yerk workspace ensure --domain <name>   mkdir workspaces for projects in domain`, "workspace"),
-		RunE: requireSubcommand,
-	}
-	root.AddCommand(newWorkspaceEnsureCmd(streams))
-	return root
-}
-
-func newWorkspaceEnsureCmd(streams IO) *cobra.Command {
+func newProjectEnsureCmd(streams IO) *cobra.Command {
 	var (
 		all          bool
 		tagFilter    string
@@ -1196,7 +1225,7 @@ func newWorkspaceEnsureCmd(streams IO) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "ensure [project...]",
 		Short: "Create project workspace directories (mkdir; no replica checkout)",
-		Long: withEnv(`Materialize project workspace directories (mkdir -p only).
+		Long: withEnv(`Create project workspace directories (mkdir -p only).
 
 Creates the catalog project workspace path for each named project.
 That is the directory that owns replicas (e.g. …/devel/yerk), not a replica
@@ -1207,9 +1236,9 @@ workspace style) under $XDG_STATE_HOME/yerk (or YERK__STATE_DIR). Already
 initialized projects are a state no-op.
 
 Bulk (opt-in; mutually exclusive selectors):
-  yerk workspace ensure --all
-  yerk workspace ensure --tag <name>
-  yerk workspace ensure --domain <name>
+  yerk project ensure --all
+  yerk project ensure --tag <name>
+  yerk project ensure --domain <name>
 
 Bare ensure with no names and no --all/--tag/--domain is an error (bulk mkdir
 is opt-in). --tag must be a declared catalog tag. Unknown tags error.
@@ -1222,7 +1251,7 @@ bound state, ensure errors (no silent rebind).
 Never deletes. Does not create replica directories and does not run git.
 Does not need git or --network.
 
-See also: yerk path <project>, yerk materialize <project>.`, "workspace ensure"),
+See also: yerk path <project>, yerk replica create <project>.`, "project ensure"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			cfg, err := config.Load()
 			if err != nil {
@@ -1232,7 +1261,7 @@ See also: yerk path <project>, yerk materialize <project>.`, "workspace ensure")
 			if err != nil {
 				return err
 			}
-			projects, err := resolveBulkProjectSelection(cat, args, all, tagFilter, domainFilter, "workspace ensure")
+			projects, err := resolveBulkProjectSelection(cat, args, all, tagFilter, domainFilter, "project ensure")
 			if err != nil {
 				return err
 			}
@@ -1253,6 +1282,9 @@ See also: yerk path <project>, yerk materialize <project>.`, "workspace ensure")
 				if err := res.BindOnInit(p); err != nil {
 					return fmt.Errorf("%s: bind state: %w", p.ID(), err)
 				}
+				if err := res.RefreshLifecycle(p); err != nil {
+					return fmt.Errorf("%s: classify: %w", p.ID(), err)
+				}
 				fmt.Fprintf(streams.Out, "ensured %s -> %s\n", p.ID(), path)
 			}
 			return nil
@@ -1265,185 +1297,16 @@ See also: yerk path <project>, yerk materialize <project>.`, "workspace ensure")
 	return cmd
 }
 
-func newMaterializeCmd(streams IO) *cobra.Command {
-	var (
-		replicaFlag  string
-		tagFilter    string
-		domainFilter string
-		all          bool
-		network      bool
-		styleFlag    string
-	)
-	cmd := &cobra.Command{
-		Use:   "materialize [project [replica]]",
-		Short: "Materialize replica(s) from project remote(s) via git clone",
-		Long: withEnv(`Materialize replica checkouts from catalog project remotes (git clone under the hood).
-
-Product command is materialize (no top-level clone alias). Session spin-out
-(worktree vs clone method) is yerk replica create (ADR 016).
-
-Single project (id forms: short unique name, domain/name, yerk://…):
-  yerk materialize <project-id> [replica]
-  yerk materialize <project-id> --replica <name>
-  yerk materialize <project-id>/<replica>
-
-Bulk (opt-in; mutually exclusive selectors):
-  yerk materialize --all
-  yerk materialize --tag <name>
-  yerk materialize --domain <name>
-
-Bulk materializes each selected project's default replica unless --replica is set
-(same distinguisher applied to every selected project). Bare materialize with no
-names and no --all/--tag/--domain is an error.
-
-If the destination is already a usable git checkout (presence=present), materialize
-skips git and reports that the replica is already present (still prints the
-path). A path that exists but is not a usable checkout (invalid) remains an
-error. Missing destinations are cloned as usual.
-
-Ensures parent directories, refuses non-empty non-checkout destinations, then
-runs git clone (optionally --branch). When replica is omitted per project,
-resolves the remote default branch via git ls-remote --symref (then catalog
-default_replica / "main").
-
---tag must be a declared catalog tag. Unknown tags error. --domain matches
-catalog project.domain (not closed vocabulary). Empty match is an error for
-materialize (empty mutate selection). --all with an empty catalog is an error.
-
-Requires git on PATH.`, "materialize"),
-		Args: cobra.MaximumNArgs(2),
+func newReplicaMaterializeAliasCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:    "materialize",
+		Short:  "Moved to yerk replica create",
+		Hidden: true,
+		Args:   cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			cfg, err := config.Load()
-			if err != nil {
-				return err
-			}
-			cat, err := config.LoadCatalog()
-			if err != nil {
-				return err
-			}
-			projects, sharedReplica, err := resolveMaterializeSelection(cat, args, all, tagFilter, domainFilter, replicaFlag)
-			if err != nil {
-				return err
-			}
-			git := gitcmd.New()
-			res, err := project.NewResolver(cfg, git)
-			if err != nil {
-				return err
-			}
-			res.CLIStyle = styleFlag
-			res.Warn = streams.Err
-			ctx := cmd.Context()
-			var firstErr error
-			okCount := 0
-			for _, p := range projects {
-				if err := materializeOne(ctx, streams, res, git, p, sharedReplica, network); err != nil {
-					fmt.Fprintf(streams.Err, "error: %v\n", err)
-					if firstErr == nil {
-						firstErr = err
-					}
-					continue
-				}
-				okCount++
-			}
-			if firstErr != nil {
-				if okCount > 0 {
-					return fmt.Errorf("materialize: %d ok, with errors: %w", okCount, firstErr)
-				}
-				return firstErr
-			}
-			return nil
+			return errors.New("yerk replica materialize moved; use yerk replica create")
 		},
 	}
-	cmd.Flags().StringVar(&replicaFlag, "replica", "", "Replica distinguisher / branch (default: per-project remote HEAD)")
-	cmd.Flags().StringVar(&tagFilter, "tag", "", "Materialize every project with this declared catalog tag")
-	cmd.Flags().StringVar(&domainFilter, "domain", "", "Materialize every project in this catalog domain")
-	cmd.Flags().BoolVar(&all, "all", false, "Materialize every project in the catalog")
-	cmd.Flags().BoolVar(&network, "network", true, "Resolve default branch via git ls-remote when replica omitted")
-	cmd.Flags().StringVar(&styleFlag, "workspace-style", "", "Explicit workspace style (errors if contradicts bound state)")
-	return cmd
-}
-
-// cloneOne materializes one project's replica. If the path is already a
-// usable checkout, it reports already-present and succeeds without git clone.
-func materializeOne(ctx context.Context, streams IO, res project.Resolver, git gitcmd.Runner, p config.Project, sharedReplica string, network bool) error {
-	label := p.ID()
-	if strings.TrimSpace(p.Remote) == "" {
-		return fmt.Errorf("project %q has empty remote", label)
-	}
-	replica := sharedReplica
-	var err error
-	if replica == "" {
-		replica, err = res.DefaultReplicaName(ctx, p, network)
-		if err != nil {
-			return fmt.Errorf("%s: %w", label, err)
-		}
-	}
-	path, err := res.ReplicaPath(p, replica)
-	if err != nil {
-		return fmt.Errorf("%s: %w", label, err)
-	}
-
-	switch presence.Classify(path) {
-	case presence.Present:
-		if err := res.BindOnInit(p); err != nil {
-			return fmt.Errorf("%s: bind state: %w", label, err)
-		}
-		fmt.Fprintf(streams.Err, "already present %s replica %s -> %s\n", label, replica, path)
-		fmt.Fprintln(streams.Out, path)
-		return nil
-	case presence.Invalid:
-		return fmt.Errorf("%s: replica path exists but is not a usable git checkout: %s", label, path)
-	}
-
-	if err := workspace.EnsureParents(path); err != nil {
-		return fmt.Errorf("%s: %w", label, err)
-	}
-	fmt.Fprintf(streams.Err, "materializing %s branch %s from %s -> %s\n", label, replica, p.Remote, path)
-	if err := git.Clone(ctx, p.Remote, path, replica); err != nil {
-		return fmt.Errorf("%s: %w", label, err)
-	}
-	if err := res.BindOnInit(p); err != nil {
-		return fmt.Errorf("%s: bind state: %w", label, err)
-	}
-	fmt.Fprintln(streams.Out, path)
-	return nil
-}
-
-// resolveMaterializeSelection picks projects and an optional shared replica name.
-// Modes (XOR): single project + optional replica args, --all, --tag, or --domain.
-// Mutate empty selection is an error.
-func resolveMaterializeSelection(cat config.Catalog, args []string, all bool, tag, domain, replicaFlag string) ([]config.Project, string, error) {
-	replicaFlag = strings.TrimSpace(replicaFlag)
-	tag = strings.TrimSpace(tag)
-	domain = strings.TrimSpace(domain)
-
-	// Named args may include an optional replica distinguisher (max 2).
-	if !all && tag == "" && domain == "" {
-		if len(args) == 0 {
-			return nil, "", errors.New("materialize: name a project, or pass --all, --tag, or --domain")
-		}
-		if len(args) > 2 {
-			return nil, "", errors.New("materialize: too many arguments (use --all, --tag, or --domain for bulk)")
-		}
-		p, ref, err := resolveProjectArgs(cat, args)
-		if err != nil {
-			return nil, "", err
-		}
-		replica := replicaFlag
-		if ref.IsReplica() {
-			if replicaFlag != "" && replicaFlag != ref.Replica {
-				return nil, "", errors.New("materialize: pass replica as argument or --replica, not both with different values")
-			}
-			replica = ref.Replica
-		}
-		return []config.Project{p}, replica, nil
-	}
-
-	projects, err := resolveBulkProjectSelection(cat, args, all, tag, domain, "materialize")
-	if err != nil {
-		return nil, "", err
-	}
-	return projects, replicaFlag, nil
 }
 
 // resolveProjectArgs expands CLI project args into a catalog row + id.Ref.

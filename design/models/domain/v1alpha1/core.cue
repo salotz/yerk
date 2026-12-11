@@ -3,6 +3,10 @@ package v1alpha1
 // On-disk presence of an expected path (replica checkout or workspace dir).
 #Presence: "missing" | "present" | "invalid"
 
+// Host lifecycle FSMs (ADR 027). Orthogonal to #Presence and change status.
+#ProjectLifecycle: "declared" | "workspace" | "prepared" | "invalid"
+#ReplicaLifecycle: "absent" | "present" | "prepared" | "invalid"
+
 // Workspace layout style (ADR 013/018).
 #WorkspaceStyle: "workspace-dir" | "project-dir" | "name-tags"
 

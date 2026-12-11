@@ -28,19 +28,25 @@ type Runner interface {
 	EnsureBranch(ctx context.Context, repoPath, branch string) error
 	// Probe returns change-status flags for a present checkout.
 	Probe(ctx context.Context, repoPath string) (ProbeResult, error)
+	IsTracked(ctx context.Context, repoPath, rel string) (bool, error)
+	WorktreeRemove(ctx context.Context, mainRepo, dest string) error
+	InstallLFSSkipSmudge(ctx context.Context, repoPath string) error
+	UninstallLFSSkipSmudge(ctx context.Context, repoPath string) error
+	HasLFSSkipSmudge(ctx context.Context, repoPath string) (bool, error)
 }
 
 // ProbeResult holds change-status flags for one replica.
 type ProbeResult struct {
-	Branch     string
-	Clean      bool
-	Dirty      bool
-	Untracked  bool
-	Ahead      int
-	Behind     int
-	NoUpstream bool
-	SyncUnknown bool
-	Error      string // non-empty if probe partially failed
+	Branch         string
+	Clean          bool
+	Dirty          bool
+	Untracked      bool
+	UntrackedPaths []string // relative paths from porcelain (not ignored)
+	Ahead          int
+	Behind         int
+	NoUpstream     bool
+	SyncUnknown    bool
+	Error          string // non-empty if probe partially failed
 }
 
 // Flags returns space-separated change flags for display.
@@ -271,12 +277,12 @@ func (c *CLI) Probe(ctx context.Context, repoPath string) (ProbeResult, error) {
 	}
 
 	// Porcelain v1 is enough and widely available.
-	porcelain, err := c.run(ctx, repoPath, "status", "--porcelain")
+	porcelain, err := c.run(ctx, repoPath, "status", "--porcelain", "-uall")
 	if err != nil {
 		res.Error = err.Error()
 		return res, nil
 	}
-	res.Dirty, res.Untracked = parsePorcelain(porcelain)
+	res.Dirty, res.Untracked, res.UntrackedPaths = parsePorcelain(porcelain)
 	res.Clean = !res.Dirty && !res.Untracked
 
 	// Sync comparison ref:
@@ -331,9 +337,66 @@ func (c *CLI) syncCompareRef(ctx context.Context, repoPath, branch string) (stri
 	return cand, true
 }
 
-func parsePorcelain(out string) (dirty, untracked bool) {
+// IsTracked uses git ls-files --error-unmatch.
+func (c *CLI) IsTracked(ctx context.Context, repoPath, rel string) (bool, error) {
+	rel = strings.TrimSpace(rel)
+	if rel == "" {
+		return false, nil
+	}
+	_, err := c.run(ctx, repoPath, "ls-files", "--error-unmatch", "--", rel)
+	if err != nil {
+		// Missing path is untracked, not a runner failure.
+		return false, nil
+	}
+	return true, nil
+}
+
+// WorktreeRemove removes dest as a linked worktree of mainRepo.
+func (c *CLI) WorktreeRemove(ctx context.Context, mainRepo, dest string) error {
+	if strings.TrimSpace(mainRepo) == "" || strings.TrimSpace(dest) == "" {
+		return fmt.Errorf("worktree remove: empty path")
+	}
+	_, err := c.run(ctx, mainRepo, "worktree", "remove", "--force", "--", dest)
+	return err
+}
+
+func lookPathLFS() error {
+	if _, err := exec.LookPath("git-lfs"); err != nil {
+		return fmt.Errorf("git-lfs not found on PATH")
+	}
+	return nil
+}
+
+// InstallLFSSkipSmudge applies skip-smudge in the repo's local git config.
+func (c *CLI) InstallLFSSkipSmudge(ctx context.Context, repoPath string) error {
+	if err := lookPathLFS(); err != nil {
+		return err
+	}
+	_, err := c.run(ctx, repoPath, "lfs", "install", "--local", "--skip-smudge")
+	return err
+}
+
+// UninstallLFSSkipSmudge restores default local LFS filters.
+func (c *CLI) UninstallLFSSkipSmudge(ctx context.Context, repoPath string) error {
+	if err := lookPathLFS(); err != nil {
+		return err
+	}
+	_, err := c.run(ctx, repoPath, "lfs", "install", "--local")
+	return err
+}
+
+// HasLFSSkipSmudge reports skip-smudge in local filter.lfs.smudge.
+func (c *CLI) HasLFSSkipSmudge(ctx context.Context, repoPath string) (bool, error) {
+	out, err := c.run(ctx, repoPath, "config", "--local", "--get", "filter.lfs.smudge")
+	if err != nil {
+		return false, nil
+	}
+	return strings.Contains(out, "skip"), nil
+}
+
+func parsePorcelain(out string) (dirty, untracked bool, untrackedPaths []string) {
 	if out == "" {
-		return false, false
+		return false, false, nil
 	}
 	for _, line := range strings.Split(out, "\n") {
 		if line == "" {
@@ -342,11 +405,15 @@ func parsePorcelain(out string) (dirty, untracked bool) {
 		// XY PATH — untracked is "?? "
 		if strings.HasPrefix(line, "??") || strings.HasPrefix(line, "!!") {
 			untracked = true
+			path := strings.TrimSpace(strings.TrimPrefix(strings.TrimPrefix(line, "??"), "!!"))
+			if path != "" {
+				untrackedPaths = append(untrackedPaths, filepath.ToSlash(path))
+			}
 			continue
 		}
 		if len(line) >= 2 {
 			dirty = true
 		}
 	}
-	return dirty, untracked
+	return dirty, untracked, untrackedPaths
 }

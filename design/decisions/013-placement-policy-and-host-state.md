@@ -4,6 +4,13 @@
 
 Accepted (2026-10-01)
 
+Amended (2026-12-09): [ADR 027](./027-project-and-replica-lifecycle.md)
+extends `state.json` with classified **lifecycle** fields. `yerk state
+update` still rebinds style **and** classifies project/replica lifecycle
+from disk (does not mutate checkouts). Rebind preserves `lifecycle`;
+classify preserves `workspaceStyle`. Destroy does not delete the binding
+file.
+
 ## Context
 
 Host-wide `[workspace].style` in `config.toml` is too coarse. Operators need
@@ -66,15 +73,16 @@ $XDG_STATE_HOME/yerk/projects/<domain>/<project>/state.json
 
 - Override root: **`YERK__STATE_DIR`** (replaces `$XDG_STATE_HOME/yerk`).
 - Format: JSON (machine-oriented). Schema version via `apiVersion` (`yerk/v1alpha1`).
-- MVP fields: bound `workspaceStyle`, optional timestamps; extend later without
-  silent relocation of replicas.
+- MVP fields: bound `workspaceStyle`, optional timestamps; **lifecycle**
+  classification (ADR 027); extend later without silent relocation of replicas.
 
 ### Initialize (write binding)
 
 Write or refresh binding on first successful:
 
 - `yerk workspace ensure` for that project, or
-- materialize under the project (`yerk materialize`, later `replica create`)
+- replica mutators under the project (`yerk replica materialize`,
+  `yerk replica create`; ADR 016/027)
 
 Rules:
 
@@ -108,12 +116,13 @@ not auto-clone main.
 
 ### Which commands take placement flags
 
-- **Mutate placement:** `materialize`, `workspace ensure`, `replica create`
-  (style and/or method where relevant). See ADR 016 for create semantics.
+- **Mutate placement:** `replica materialize`, `workspace ensure`,
+  `replica create` (style and/or method where relevant). See ADR 016/027.
 - **Read-only:** `status`, `path`, `get` / `lookup` / `config resolve` /
   `context` — **report** effective policy; do not change binding. `config
   resolve` lists state paths only when the binding file exists.
-- **Explicit rebind:** `state update` (optional `--workspace-style`).
+- **Explicit rebind + lifecycle classify:** `state update` (optional
+  `--workspace-style`; ADR 027).
 
 ### Known styles (this ADR)
 
@@ -142,4 +151,5 @@ Unknown style names → **error** at resolve (clean failure until implemented).
 - [008](./008-domain-roots-and-relative-catalog-paths.md) — superseded path join (see ADR 014)
 - [012](./012-identifiers-and-yerk-uri.md) — id segments used in state paths
 - [014](./014-host-local-path-model.md) — workspace path without domain-root join
+- [027](./027-project-and-replica-lifecycle.md) — lifecycle fields on state.json
 - [domain-and-near-term.md](../domain-and-near-term.md)

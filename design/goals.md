@@ -51,11 +51,12 @@ metadata stays with the session manager; project columns come from `yerk`.
 
 ### Staging local configuration
 
-Example: DVC `config.local` overrides that must not be committed, staged into
-each replica on checkout from:
-
-- project workspace `.local` trees (RFC 26 style), and/or
-- `~/.config/yerk/projects/<project>/locals/…`
+Example: DVC `config.local` overrides that must not be committed, installed
+into each replica on **prepare** from the host locals library
+(`<locals.root>/<domain>/<name>/replica/…`; ADR 027). Default install is
+an absolute symlink. RFC 26 workspace
+`.local` trees remain a possible operator source, not an automatic second
+install root.
 
 ### Git LFS skip-smudge
 
@@ -63,7 +64,7 @@ Some LFS remotes should not smudge on every checkout on this host.
 That is `git lfs install --local --skip-smudge` (shared `.git/config`,
 all worktrees), not a file copy into the replica. Operator override is
 still `git lfs pull --include=…`. Host `[[projects]]` knob, not catalog.
-See idea note (Git LFS skip-smudge) and plan `host-local-staging`.
+Applied on **replica prepare** (ADR 027).
 
 ## MVP (first milestone)
 

@@ -8,24 +8,27 @@ unrelated tracks into a single “mega plan.”
 
 ## In Progress
 
+### lifecycle
+
+Project/replica state machines, prepare/unprepare, composers
+(`project ready`, `replica ready`), nest `materialize` under
+`replica`, classify via `yerk state update`. **Next:** operator
+test destroy cascade / `--force` / `--workspace-only`; then close-out leftover examples.
+Plan: [./lifecycle/](./lifecycle/).
+
 ### host-local-staging
 
-Design-only: install host-local files (DVC `config.local`, etc.) into
-workspaces and replicas from a **configurable library root** (this host:
-bimker); host identity; lifecycle vs `ensure`; **git-config locals**
-(LFS skip-smudge). **Next:** lock Q1–Q13 in decisions.md, then ADR
-(025 is path index).
+Superseded by lifecycle after ADR 027 accept (prepare, not
+`yerk locals install`). Folder stays until lifecycle close-out.
 Plan: [./host-local-staging/](./host-local-staging/).
-
-## Backlog
 
 ### materialize-dwim
 
-Make `yerk materialize` the DWIM / declarative replica-ensure verb: worktree
-when main is present; independent clone only behind a hurdle. Incident:
-`materialize … md-next-workflow` cloned LFS instead of worktreeing existing
-`darpa-nodes/main`. **Next:** lock Q1–Q8, then a new ADR (025 is path index).
+Absorbed by lifecycle ADR 027 (`yerk replica materialize` DWIM). Folder
+stays until lifecycle close-out.
 Plan: [./materialize-dwim/](./materialize-dwim/).
+
+## Backlog
 
 ### install-distribution
 

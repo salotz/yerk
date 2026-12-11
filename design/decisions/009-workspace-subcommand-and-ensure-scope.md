@@ -4,6 +4,19 @@
 
 Accepted (2026-09-28)
 
+Amended (2026-12-09): [ADR 027](./027-project-and-replica-lifecycle.md)
+adds `workspace prepare` / `unprepare` / `destroy` as siblings. **Ensure
+stays mkdir-only** (no git, no replica leaf, no host-local install).
+Prepare does not mkdir. Destroy is a different atom.
+
+Amended (2026-12-10): `workspace destroy` cascades live replicas by
+default (same VCS confirmation as replica destroy). `--workspace-only`
+restores refuse-unless-absent.
+
+Amended (2026-12-10): workspace verbs live under **`yerk project`**
+(`ensure` / `prepare` / `unprepare` / `destroy`). Hidden `yerk workspace`
+errors with the new names. Ensure stays mkdir-only.
+
 ## Context
 
 Near-term verbs distinguished **materialize workspace** (layout dirs) from
@@ -46,8 +59,8 @@ Future workspace-only operations go under `yerk workspace …`.
 - **Do not** create the replica distinguisher leaf (`…/main`).
 - **Do not** run git, resolve default branch, or take `--network`.
 
-Replica checkout paths are created by `yerk materialize` (parents via
-`EnsureParents`, leaf by `git clone`) or left missing until then.
+Replica checkout paths are created by `yerk replica materialize` (parents via
+`EnsureParents`, leaf by git clone or worktree; ADR 016/027) or left missing until then.
 
 ### Internal helpers
 
@@ -71,3 +84,4 @@ Replica checkout paths are created by `yerk materialize` (parents via
 - [014](./014-host-local-path-model.md) — workspace path math
 - [004](./004-config-and-catalog-split.md) — config vs catalog split
 - [013](./013-placement-policy-and-host-state.md) — style bind on ensure
+- [027](./027-project-and-replica-lifecycle.md) — prepare / destroy / composers

@@ -44,7 +44,9 @@ const (
 
 // Config is tool / host behavior (not the portable catalog).
 type Config struct {
+	Host      Host      `toml:"host"`
 	Workspace Workspace `toml:"workspace"`
+	Locals    Locals    `toml:"locals"`
 	// Domains maps logical domain names to host-absolute roots (ADR 014).
 	// Optional. When set, catalog projects in that domain default to
 	// <root>/<name> unless a [[projects]] path overrides.
@@ -53,6 +55,17 @@ type Config struct {
 	// Use for absolute/~/ overrides, relative path under the domain root,
 	// and later host knobs (workspace_style, etc.).
 	Projects []HostProject `toml:"projects"`
+}
+
+// Host is optional host identity for locals overlay keys (ADR 027).
+type Host struct {
+	Name string `toml:"name"`
+}
+
+// Locals is the host-local library configuration (ADR 027).
+type Locals struct {
+	Root   string `toml:"root"`
+	Method string `toml:"method"`
 }
 
 // Workspace holds host-default placement policy knobs (ambient layer).
@@ -84,6 +97,8 @@ type HostProject struct {
 	WorkspaceStyle string `toml:"-"`
 	// Style is the optional ambient style override (string or params; ADR 018).
 	Style StyleSpec `toml:"-"`
+	// LFSSkipSmudge applies git lfs install --local --skip-smudge on replica prepare (ADR 027).
+	LFSSkipSmudge bool `toml:"lfs_skip_smudge,omitempty"`
 }
 
 // ID returns the bare project identifier domain/name.
@@ -362,6 +377,15 @@ func applyHostStyleSpecs(data []byte, cfg *Config) error {
 func applyEnv(cfg Config) Config {
 	if v := os.Getenv("YERK__WORKSPACE_STYLE"); v != "" {
 		cfg.Workspace.Style = v
+	}
+	if v := strings.TrimSpace(os.Getenv("YERK__LOCALS_ROOT")); v != "" {
+		cfg.Locals.Root = v
+	}
+	if v := strings.TrimSpace(os.Getenv("YERK__LOCALS_METHOD")); v != "" {
+		cfg.Locals.Method = v
+	}
+	if v := strings.TrimSpace(os.Getenv("YERK__HOST")); v != "" {
+		cfg.Host.Name = v
 	}
 	return cfg
 }

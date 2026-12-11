@@ -4,6 +4,16 @@
 
 Accepted (2026-09-25)
 
+Amended (2026-12-09): [ADR 027](./027-project-and-replica-lifecycle.md)
+supersedes the `projects/<name>/locals/` sketch. Host-local library
+default is `${YERK__CONFIG_DIR}/projects` (else
+`$XDG_CONFIG_HOME/yerk/projects`) with layout
+`<root>/<domain>/<name>/{workspace,replica,hosts/…}/`. Override with
+`[locals].root` / `YERK__LOCALS_ROOT`.
+
+Amended (2026-12-10): default `[locals].method` / `YERK__LOCALS_METHOD`
+is **link** (absolute symlink). `copy` remains opt-in.
+
 ## Context
 
 The tool needs a host-global catalog (many projects) separate from any one
@@ -27,8 +37,8 @@ repo checkout. PRJX already defines project-local and domain-local config;
 
 ## Consequences
 
-- Project-local staging paths under `~/.config/yerk/projects/<name>/locals/`
-  can be added later without changing the root file convention
+- Host-local library default under the config dir (`projects/<domain>/<name>/…`)
+  can be added without changing the root file convention (ADR 027)
 - Tests can point `YERK__CONFIG` at temp files
 - Environment variable **names and metadata** live in `internal/envvars` as
   the single source of truth. **Which** help surface shows a full list vs a

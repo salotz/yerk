@@ -31,11 +31,11 @@ func (f fakeGit) DefaultBranch(ctx context.Context, remote string) (string, erro
 }
 
 func (f fakeGit) Clone(ctx context.Context, remote, dest, branch string) error {
-	return nil
+	return os.MkdirAll(filepath.Join(dest, ".git"), 0o755)
 }
 
 func (f fakeGit) WorktreeAdd(ctx context.Context, mainRepo, dest, branch string) error {
-	return nil
+	return os.MkdirAll(filepath.Join(dest, ".git"), 0o755)
 }
 
 func (f fakeGit) EnsureBranch(ctx context.Context, repoPath, branch string) error {
@@ -47,6 +47,26 @@ func (f fakeGit) Probe(ctx context.Context, repoPath string) (gitcmd.ProbeResult
 		return gitcmd.ProbeResult{}, f.err
 	}
 	return f.probe, nil
+}
+
+func (f fakeGit) IsTracked(ctx context.Context, repoPath, rel string) (bool, error) {
+	return false, nil
+}
+
+func (f fakeGit) WorktreeRemove(ctx context.Context, mainRepo, dest string) error {
+	return nil
+}
+
+func (f fakeGit) InstallLFSSkipSmudge(ctx context.Context, repoPath string) error {
+	return nil
+}
+
+func (f fakeGit) UninstallLFSSkipSmudge(ctx context.Context, repoPath string) error {
+	return nil
+}
+
+func (f fakeGit) HasLFSSkipSmudge(ctx context.Context, repoPath string) (bool, error) {
+	return false, nil
 }
 
 func hostProjects(root string, pairs ...string) []config.HostProject {
@@ -97,7 +117,7 @@ func TestResolveReplicaMethod(t *testing.T) {
 	}
 }
 
-func TestCreateReplicaWorktreeRequiresMain(t *testing.T) {
+func TestCreateReplicaWorktreeBootstrapsMain(t *testing.T) {
 	isolateState(t)
 	root := t.TempDir()
 	cfg := config.Config{
@@ -109,16 +129,23 @@ func TestCreateReplicaWorktreeRequiresMain(t *testing.T) {
 		t.Fatal(err)
 	}
 	p := config.Project{Name: "yerk", Domain: "personal", Remote: "x", DefaultReplica: "main"}
-	_, err = r.CreateReplica(context.Background(), p, "feat", project.CreateReplicaOptions{})
-	if err == nil {
-		t.Fatal("expected main missing error")
+	got, err := r.CreateReplica(context.Background(), p, "feat", project.CreateReplicaOptions{})
+	if err != nil {
+		t.Fatal(err)
 	}
-	if !strings.Contains(err.Error(), "main replica") || !strings.Contains(err.Error(), "materialize") {
-		t.Fatalf("got %v", err)
+	if got.Method != project.MethodWorktree {
+		t.Fatalf("method %q", got.Method)
+	}
+	main := filepath.Join(root, "devel", "yerk", "main")
+	if _, err := os.Stat(filepath.Join(main, ".git")); err != nil {
+		t.Fatalf("main not bootstrapped: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(got.Path, ".git")); err != nil {
+		t.Fatalf("feat missing: %v", err)
 	}
 }
 
-func TestCreateReplicaRefusePresent(t *testing.T) {
+func TestCreateReplicaAlreadyPresentOK(t *testing.T) {
 	isolateState(t)
 	root := t.TempDir()
 	feat := filepath.Join(root, "devel", "yerk", "feat")
@@ -134,12 +161,12 @@ func TestCreateReplicaRefusePresent(t *testing.T) {
 		t.Fatal(err)
 	}
 	p := config.Project{Name: "yerk", Domain: "personal", Remote: "x", DefaultReplica: "main"}
-	_, err = r.CreateReplica(context.Background(), p, "feat", project.CreateReplicaOptions{Method: project.MethodClone})
-	if err == nil {
-		t.Fatal("expected already present error")
+	got, err := r.CreateReplica(context.Background(), p, "feat", project.CreateReplicaOptions{Method: project.MethodClone})
+	if err != nil {
+		t.Fatal(err)
 	}
-	if !strings.Contains(err.Error(), "already present") {
-		t.Fatalf("got %v", err)
+	if !got.AlreadyPresent {
+		t.Fatalf("want already present: %+v", got)
 	}
 }
 

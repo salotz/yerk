@@ -30,3 +30,4 @@ Architecture decision records for `yerk`.
 | [024](./024-packslip-releases.md) | Packslip signed release manifests |
 | [025](./025-path-index-and-bulk-path.md) | Path index, bulk `path --all`, batch lookup |
 | [026](./026-subproject-identity.md) | Subproject identity (nested `yerk://` after replica) |
+| [027](./027-project-and-replica-lifecycle.md) | Project/replica lifecycle |

@@ -20,9 +20,12 @@ a second full flag dump.
 | --- | --- | --- |
 | `status` | Project or replica presence + change | multi-project: overall rollup; one project: all live replicas; one replica: single row; `--tag` / `--domain`; `--presence-only`; `--network`; `--output json\|yaml\|table` |
 | `path` / `resolve` | Print workspace path, or replica path when distinguisher given | `path <id>` → workspace; `path <id> <replica>` or `id/replica` → checkout |
-| `workspace ensure` | Create project workspace dirs only | project ids, `--all`, `--tag`, or `--domain`; no replica leaf; no git |
-| `materialize` | Materialize replica(s) from remote via git | `materialize <id> [replica]` \| `--all` \| `--tag` \| `--domain`; optional `--replica`; already-present → ok; no `clone` alias |
-| `replica create` | Session spin-out (worktree \| clone method) | `replica create <id> <replica>`; `--method`; main required for worktree; refuse if dest present (ADR 016) |
+| `project ensure` | Create project workspace dirs only | project ids, `--all`, `--tag`, or `--domain`; no replica leaf; no git |
+| `project prepare` / `unprepare` / `destroy` | Host-locals on the workspace; teardown | destroy cascades replicas; `--workspace-only` refuses if any remain; `--force` skips VCS confirm (ADR 027) |
+| `replica create` | Idempotent checkout | `replica create <id> [replica]`; already-present ok; worktree auto-bootstraps default replica; `--method clone` independent |
+| `replica prepare` / `unprepare` / `destroy` | Host-locals on a checkout; teardown | LFS skip-smudge on prepare if host flag set; destroy confirms VCS hang-around unless `--force` |
+| `project ready` | Story 1 composer | ensure → prepare → create default replica → replica prepare |
+| `replica ready` | Story 2 composer | create (idempotent) → replica prepare |
 | `get` / `project\|replica get` | One-resource info by id | project, replica, or nested subproject (ADR 015/026); `--output json\|yaml\|table` |
 | `lookup` / `project\|replica lookup` | Path → `yerk://` URI (default); full resource with `--output json\|yaml` | ADR 015/019 |
 | `context` / `context dir` | Agent dumps (tool or directory) | `--output json\|yaml\|table`; compose lookup + placement + short status (ADR 017) |
