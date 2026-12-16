@@ -135,6 +135,11 @@ func walkInto(dir string, into map[string]string) error {
 		if rel == "." || strings.HasPrefix(rel, "../") {
 			return fmt.Errorf("library path escapes dest: %s", path)
 		}
+		// ADR 013 placement file is not an install target. linkfarm apply
+		// still ignores it, because apply walks the package directory.
+		if rel == placementIgnore {
+			return nil
+		}
 		abs, err := filepath.Abs(path)
 		if err != nil {
 			return err
@@ -195,12 +200,15 @@ func AllExist(destRoot string, files []File) (bool, error) {
 
 // Options control install.
 type Options struct {
-	Method string
-	Force  bool
-	Git    gitcmd.Runner // replica dest only; tracked-file check
+	Method   string
+	Force    bool
+	Git      gitcmd.Runner // replica dest only; tracked-file check
+	Linkfarm string        // linkfarm binary; empty → PATH
+	Apply    ApplyFunc     // tests; empty → exec linkfarm
 }
 
 // Install copies or links files into destRoot.
+// method=link plants each library directory with `linkfarm apply` (ADR 028).
 func Install(ctx context.Context, destRoot string, files []File, replica bool, opts Options) error {
 	method := strings.TrimSpace(opts.Method)
 	if method == "" {
@@ -209,9 +217,54 @@ func Install(ctx context.Context, destRoot string, files []File, replica bool, o
 	if method != MethodCopy && method != MethodLink {
 		return fmt.Errorf("unknown locals method %q", method)
 	}
+	if method == MethodLink {
+		if err := preflightLink(ctx, destRoot, files, replica, opts); err != nil {
+			return err
+		}
+		if len(files) == 0 {
+			return nil
+		}
+		return plantWithLinkfarm(ctx, destRoot, files, opts)
+	}
 	for _, f := range files {
 		if err := installOne(ctx, destRoot, f, replica, method, opts); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+func preflightLink(ctx context.Context, destRoot string, files []File, replica bool, opts Options) error {
+	for _, f := range files {
+		dest, err := DestPath(destRoot, f.Rel)
+		if err != nil {
+			return err
+		}
+		if replica && opts.Git != nil {
+			tracked, err := opts.Git.IsTracked(ctx, destRoot, f.Rel)
+			if err != nil {
+				return err
+			}
+			if tracked {
+				return fmt.Errorf("refusing to overwrite git-tracked %s", f.Rel)
+			}
+		}
+		fi, err := os.Lstat(dest)
+		if err != nil {
+			if os.IsNotExist(err) {
+				continue
+			}
+			return err
+		}
+		same, err := sameAsSource(dest, f.Source, MethodLink, fi)
+		if err != nil {
+			return err
+		}
+		if same {
+			continue
+		}
+		if !opts.Force {
+			return fmt.Errorf("locals dest exists and differs (use --force): %s", dest)
 		}
 	}
 	return nil

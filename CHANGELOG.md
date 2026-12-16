@@ -9,6 +9,15 @@ Audience is end users.
 
 ## [Unreleased]
 
+### Breakages
+
+- `[locals].method = "link"` (the default) plants with `linkfarm apply` ([ADR 028](./design/decisions/028-locals-use-linkfarm.md)). `linkfarm` must be on `PATH`. `copy` does not need it. Prepare fails if the binary is missing.
+
+### Improvements
+
+- `yerk replica unprepare` errors if that replica path is missing (a wrong replica name is not a silent no-op).
+- A library file at `.local/yerk/config.toml` is omitted. It does not fail the rest of prepare, and it is not planted.
+
 ## [0.2.2] - 2026-12-10
 
 Project and replica lifecycle on disk (ready / prepare / destroy), nested subprojects, and a published packslip signer pin.

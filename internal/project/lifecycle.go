@@ -245,6 +245,9 @@ func (r Resolver) UnprepareReplica(ctx context.Context, p config.Project, replic
 	if err != nil {
 		return err
 	}
+	if presence.Classify(path) == presence.Missing {
+		return fmt.Errorf("replica %q is missing at %s; nothing to unprepare", replica, path)
+	}
 	files, err := locals.Collect(r.Cfg, p.Domain, p.Name, "replica")
 	if err != nil {
 		return err

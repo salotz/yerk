@@ -82,6 +82,9 @@ The task declares a mise `usage` spec (`mise run version-bump --help`): required
 `part`, optional `--tag` / `--push` / `--force`. Emacs evoke prompts for extra
 CLI args only when that spec is present.
 
+Lifecycle tests that call `linkfarm apply` skip if `linkfarm` is not on `PATH`.
+CI builds `github.com/<owner>/linkfarm` into `$HOME/.local/bin` before `go test`.
+
 ### Continuous integration (GitHub Actions)
 
 | Workflow | Trigger | Does |

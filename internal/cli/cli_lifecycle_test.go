@@ -66,9 +66,35 @@ default_replica = "main"
 	_ = ws
 }
 
+func TestReplicaUnprepareMissingErrors(t *testing.T) {
+	dir := t.TempDir()
+	writeHostConfig(t, dir, `[workspace]
+style = "workspace-dir"
+
+[domains]
+personal = "`+filepath.Join(dir, "devel")+`"
+`, `
+[[projects]]
+name = "alpha"
+domain = "personal"
+remote = "git@example.com:x/alpha.git"
+default_replica = "main"
+`)
+	setYerkHostEnv(t, dir)
+	var out bytes.Buffer
+	streams := cli.IO{Out: &out, Err: &out}
+	err := cli.Execute(context.Background(), streams, []string{"replica", "unprepare", "alpha", "main"})
+	if err == nil || !strings.Contains(err.Error(), "missing") || !strings.Contains(err.Error(), "nothing to unprepare") {
+		t.Fatalf("missing unprepare: %v", err)
+	}
+}
+
 func TestProjectReadyAndReplicaReady(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git not on PATH")
+	}
+	if _, err := exec.LookPath("linkfarm"); err != nil {
+		t.Skip("linkfarm not on PATH (locals method=link)")
 	}
 	dir := t.TempDir()
 	remote := filepath.Join(dir, "remotes", "alpha.git")

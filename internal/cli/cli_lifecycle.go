@@ -232,8 +232,10 @@ func newReplicaUnprepareCmd(streams IO) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "unprepare <project-id> [replica]",
 		Short: "Remove replica host-locals",
-		Long:  withEnv(`Roll back replica prepare. Checkout stays.`, "replica unprepare"),
-		Args:  cobra.RangeArgs(1, 2),
+		Long: withEnv(`Roll back replica prepare. Checkout stays.
+
+Errors if the replica path is missing (wrong replica name is not a no-op).`, "replica unprepare"),
+		Args: cobra.RangeArgs(1, 2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			_, cat, res, err := loadResolver(streams)
 			if err != nil {

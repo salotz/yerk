@@ -29,6 +29,20 @@ jobs:
           go-version: "1.27.1"
           cache: true
 
+      # Locals method=link shells out to linkfarm (ADR 028). Lifecycle tests skip if missing.
+      - name: Checkout linkfarm
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/linkfarm
+          path: _deps/linkfarm
+
+      - name: Build linkfarm
+        run: |
+          set -eu
+          mkdir -p "$HOME/.local/bin"
+          go build -C _deps/linkfarm -o "$HOME/.local/bin/linkfarm" ./cmd/linkfarm
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
       - name: Test
         run: go test ./...
 

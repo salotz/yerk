@@ -241,10 +241,12 @@ Env (register when implementing): `YERK__HOST`, `YERK__LOCALS_ROOT`,
 Unknown host still applies common trees.
 
 Install method: **link** default (absolute symlink to the library
-source); **copy** is opt-in. Same-bytes / same-target → success no-op. Different
+source via `linkfarm apply`, [028](./028-locals-use-linkfarm.md));
+**copy** is opt-in. Same-bytes / same-target → success no-op. Different
 **untracked** dest → error unless `--force`. **Git-tracked** replica dest
 → error (`--force` does not override). Refuse writing
-`<dest>/.local/yerk/config.toml` (ADR 013 placement). Never `git add`.
+`<dest>/.local/yerk/config.toml` (ADR 013 placement): omit it from the
+install set; do not fail the rest of prepare. Never `git add`.
 
 Workspace prepare requires the workspace directory (ensure first); does
 not mkdir. Replica prepare requires a usable checkout. Replica prepare
@@ -255,6 +257,8 @@ field.
 
 Unprepare removes dest files the library maps (untracked only) and
 reverses skip-smudge when yerk applied it. Checkout / workspace dir stay.
+Replica unprepare of a **missing** path is an error (wrong replica name
+is not a silent no-op).
 
 Bimker is dogfood, not a product dependency.
 

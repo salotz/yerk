@@ -6,7 +6,15 @@ Host multi-project manager for humans, agents, and harnesses.
 **workspace** layout, resolves paths, and reports **presence** and git
 **change** status. A replica is a checkout of a project (clone or worktree).
 
-Written in Go as a single portable binary. Requires `git` on `PATH`.
+Written in Go as a single portable binary.
+
+On `PATH`:
+
+- `git` (always)
+- [`linkfarm`](https://github.com/salotz/linkfarm) when `[locals].method` is `link` (the default).
+  `copy` does not need it.
+
+`yerk replica prepare` / `project prepare` fail if `linkfarm` is missing and method is `link`.
 
 ## Declarations
 
