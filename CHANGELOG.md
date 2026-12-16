@@ -9,6 +9,10 @@ Audience is end users.
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-15
+
+Default locals link method plants through `linkfarm`.
+
 ### Breakages
 
 - `[locals].method = "link"` (the default) plants with `linkfarm apply` ([ADR 028](./design/decisions/028-locals-use-linkfarm.md)). `linkfarm` must be on `PATH`. `copy` does not need it. Prepare fails if the binary is missing.
@@ -76,7 +80,8 @@ First tagged release.
 - `--output json|yaml|table` on `get`, `lookup`, `status`, `context`, and `config resolve`.
 - GitHub Release plus packslip-signed linux/x64 archive.
 
-[Unreleased]: https://github.com/salotz/yerk/compare/v0.2.2...HEAD
+[Unreleased]: https://github.com/salotz/yerk/compare/v0.2.3...HEAD
+[0.2.3]: https://github.com/salotz/yerk/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/salotz/yerk/compare/v0.1.2...v0.2.2
 [0.1.2]: https://github.com/salotz/yerk/compare/v0.0.2...v0.1.2
 [0.0.2]: https://github.com/salotz/yerk/compare/v0.0.1...v0.0.2
