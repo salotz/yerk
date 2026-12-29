@@ -88,7 +88,10 @@ do not unify there.
 
 Wire views embed those:
 
-- `Project` = envelope + `#CatalogProject`
+- `Project` = envelope + `#CatalogProject` (optional extra `stores` names)
+- `Catalog` may list `#StoreSpec` plus `domainStores` / `tagStores` bindings
+- `Store` = envelope + `#StoreSpec`; `StoreList` / `StoreResolve` are list and per-project resolve dumps
+- `#StoreSelectorURI` is a query on a project identity URI (`?store=` / `&repository=`); `#ProjectRef.uri` stays query-free
 - `ProjectInfo` = envelope + `#CatalogProject` + `#Workspace`
 - `ReplicaInfo` = envelope + `#Replica` + optional owning `#Workspace`
 - `ReplicaStatus` = envelope + `#ObservedReplica`

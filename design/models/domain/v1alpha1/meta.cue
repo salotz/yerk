@@ -26,7 +26,10 @@ import rfc039 "salotz.info/rfcs/039_schema-versioning:schemas"
 	"LocationIndex" |
 	"SubprojectInfo" |
 	"ConfigResolve" |
-	"ToolConfig"
+	"ToolConfig" |
+	"Store" |
+	"StoreList" |
+	"StoreResolve"
 
 // Shared resource metadata on every resource kind.
 #ResourceMeta: {

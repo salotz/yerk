@@ -25,9 +25,9 @@ _identityPattern: "[A-Za-z0-9._-]+"
 #Tag: #IdentitySegment
 
 // Canonical URIs (ADR 012). Not url.#AbsoluteURL: scheme and segments are product grammar.
-_projectURIPattern:     "yerk://\(_identityPattern)/\(_identityPattern)"
-_replicaURIPattern:     "\(_projectURIPattern)/\(_identityPattern)"
-_subprojectURIPattern:  "\(_replicaURIPattern)/\(_identityPattern)(/\(_identityPattern))*"
+_projectURIPattern:    "yerk://\(_identityPattern)/\(_identityPattern)"
+_replicaURIPattern:    "\(_projectURIPattern)/\(_identityPattern)"
+_subprojectURIPattern: "\(_replicaURIPattern)/\(_identityPattern)(/\(_identityPattern))*"
 
 #ProjectURI:    string & =~"^\(_projectURIPattern)$"
 #ReplicaURI:    string & =~"^\(_replicaURIPattern)$"
@@ -35,9 +35,9 @@ _subprojectURIPattern:  "\(_replicaURIPattern)/\(_identityPattern)(/\(_identityP
 #YerkURI:       #ProjectURI | #ReplicaURI | #SubprojectURI
 
 // Bare IDs (no scheme).
-_projectIDPattern:     "\(_identityPattern)/\(_identityPattern)"
-_replicaIDPattern:     "\(_projectIDPattern)/\(_identityPattern)"
-_subprojectIDPattern:  "\(_replicaIDPattern)/\(_identityPattern)(/\(_identityPattern))*"
+_projectIDPattern:    "\(_identityPattern)/\(_identityPattern)"
+_replicaIDPattern:    "\(_projectIDPattern)/\(_identityPattern)"
+_subprojectIDPattern: "\(_replicaIDPattern)/\(_identityPattern)(/\(_identityPattern))*"
 
 #ProjectID:    string & =~"^\(_projectIDPattern)$"
 #ReplicaID:    string & =~"^\(_replicaIDPattern)$"

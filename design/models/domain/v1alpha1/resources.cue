@@ -12,7 +12,10 @@ package v1alpha1
 	#LocationIndex |
 	#SubprojectInfo |
 	#ConfigResolve |
-	#ToolConfig
+	#ToolConfig |
+	#Store |
+	#StoreList |
+	#StoreResolve
 
 _examples: {
 	asProject: #Resource & {
@@ -85,5 +88,28 @@ _examples: {
 	asToolConfig: #Resource & {
 		apiVersion: "yerk/v1alpha1"
 		kind:       "ToolConfig"
+	}
+	asStore: #Resource & {
+		apiVersion:        "yerk/v1alpha1"
+		kind:              "Store"
+		name:              "personal-sidecar"
+		defaultRepository: "tigris"
+		repositories: [{
+			name: "tigris"
+			kind: "object-storage"
+			url:  "s3://salotz-personal-sidecar"
+		}]
+	}
+	asStoreList: #Resource & {
+		apiVersion: "yerk/v1alpha1"
+		kind:       "StoreList"
+		stores: []
+	}
+	asStoreResolve: #Resource & {
+		apiVersion: "yerk/v1alpha1"
+		kind:       "StoreResolve"
+		domain:     "personal"
+		name:       "wepy"
+		stores: []
 	}
 }

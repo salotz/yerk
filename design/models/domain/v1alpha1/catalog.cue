@@ -15,6 +15,9 @@ import "salotz.info/git/url"
 
 	// Bulk-select labels (members of Catalog.tags).
 	tags?: [...#Tag]
+
+	// Extra store names, unioned after domain and tag bindings.
+	stores?: [...#StoreName]
 }
 
 // Catalog registry resource.
@@ -31,6 +34,15 @@ import "salotz.info/git/url"
 
 	// Closed vocabulary of allowed project tags.
 	tags?: [...#Tag]
+
+	// Named stores (RFC 34). Bindings below attach them by name.
+	stores?: [...#StoreSpec]
+
+	// Catalog [domain.<name>] store lists.
+	domainStores?: [...#DomainStoreBinding]
+
+	// Catalog [tag.<name>] store lists (name must be in tags).
+	tagStores?: [...#TagStoreBinding]
 
 	// Registered project list.
 	projects: [...#Project]
