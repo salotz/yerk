@@ -4,6 +4,8 @@
 
 Accepted (2026-10-01)
 
+Amended (2026-12-28): `get` with a store-selector query on a **project** URI returns `StoreResolve` ([029](./029-catalog-stores.md)).
+
 ## Context
 
 Agents and session managers need a uniform **read** of catalog identity, host
@@ -33,6 +35,9 @@ Ship **both** universal verbs and noun-scoped verbs:
 - `get` with a **replica** id (third segment) → **replica** resource.
 - `project get` rejects a replica segment (use `replica get` or universal `get`).
 - `replica get` requires an explicit replica (id third segment or second arg).
+- `get` with a **project** URI plus store query (`?store=` / optional `&repository=`) → `StoreResolve` ([029](./029-catalog-stores.md)).
+  Query is rejected on replica/subproject URIs and on bare ids.
+  `project get` / `replica get` do not take store queries.
 
 ### Lookup semantics
 
@@ -112,3 +117,4 @@ Business logic stays out of cobra `RunE` beyond flags, selection, and print.
 - [014](./014-host-local-path-model.md) — workspace path model
 - [025](./025-path-index-and-bulk-path.md) — path index, bulk `path --all`, batch lookup
 - [domain-and-near-term.md](../domain-and-near-term.md) — get verb
+- [029](./029-catalog-stores.md) — `get` store selector → `StoreResolve`

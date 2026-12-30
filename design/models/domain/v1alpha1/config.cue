@@ -20,7 +20,7 @@ import "salotz.info/unix/path"
 	// Optional host-local placement rows (stable ID order).
 	projects?: [...#HostProjectBinding]
 
-	// Optional overlays of catalog stores (URL / method / default repository).
+	// Optional overlays of owned catalog stores (URL / method / default repository).
 	stores?: [...#HostStoreOverlay]
 
 	stateDir?: path.#AbsUnixPath

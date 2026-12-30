@@ -61,6 +61,38 @@ func TestCatalogFromConfig(t *testing.T) {
 	}
 }
 
+func TestStoreFromEffective(t *testing.T) {
+	t.Parallel()
+	es := config.EffectiveStore{
+		Name:              "personal-sidecar",
+		DefaultRepository: "tigris",
+		Repositories: []config.EffectiveRepository{{
+			Name:   "tigris",
+			Kind:   config.RepositoryKindObjectStorage,
+			URL:    "s3://x",
+			Method: "rclone",
+		}},
+	}
+	st := api.StoreFromEffective(es)
+	if st.Kind != api.KindStore || st.APIVersion != api.APIVersion {
+		t.Fatalf("type meta: %+v", st)
+	}
+	if st.Name != "personal-sidecar" || st.DefaultRepository != "tigris" {
+		t.Fatalf("spec: %+v", st.StoreSpec)
+	}
+	if len(st.Repositories) != 1 || st.Repositories[0].Method != "rclone" {
+		t.Fatalf("repos: %+v", st.Repositories)
+	}
+	list := api.StoreListFromEffective([]config.EffectiveStore{es})
+	if list.Kind != api.KindStoreList || len(list.Stores) != 1 {
+		t.Fatalf("list: %+v", list)
+	}
+	res := api.StoreResolveFromEffective("personal", "wepy", []config.EffectiveStore{es}, "yerk://personal/wepy?store=personal-sidecar")
+	if res.Kind != api.KindStoreResolve || res.URI != "yerk://personal/wepy" || res.SelectorURI == "" {
+		t.Fatalf("resolve: %+v", res)
+	}
+}
+
 func TestToolConfigFromConfig(t *testing.T) {
 	t.Parallel()
 	c := api.ToolConfigFromConfig(config.Config{

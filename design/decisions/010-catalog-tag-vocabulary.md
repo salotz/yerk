@@ -80,3 +80,4 @@ Bulk selection by tag uses the closed vocabulary:
 - [domain-and-near-term.md](../domain-and-near-term.md) — Tag noun; **Project selection (bulk)** table
 - [004](./004-config-and-catalog-split.md) — catalog document role
 - [docs/reference/catalog.md](../../docs/reference/catalog.md)
+- [029](./029-catalog-stores.md) — closed `domains` vocabulary; nested stores

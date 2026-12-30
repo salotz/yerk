@@ -14,6 +14,8 @@ import (
 
 // Catalog is the host-global project registry.
 type Catalog struct {
+	// Domains is the closed vocabulary of project domains (ADR 029).
+	Domains []string `toml:"domains,omitempty"`
 	// Tags is the closed vocabulary of labels projects may use (ADR 010).
 	// Declared at the top of catalog.toml; project tags must be members.
 	Tags []string `toml:"tags,omitempty"`
@@ -21,6 +23,10 @@ type Catalog struct {
 	// Omitted table or omitted sentinels key → hardcoded default.
 	// sentinels = [] → scan nothing. Explicit list replaces the default.
 	Subproject *CatalogSubproject `toml:"subproject,omitempty"`
+	// Domain is [domain.<name>] owned stores (not config.toml [domains] roots).
+	Domain map[string]OwnedStores `toml:"domain,omitempty"`
+	// Tag is [tag.<name>] owned stores. Keys must be in Tags.
+	Tag map[string]OwnedStores `toml:"tag,omitempty"`
 	// Projects is the registered project list.
 	Projects []Project `toml:"projects"`
 }
@@ -52,6 +58,8 @@ type Project struct {
 	// Tags group projects for bulk operations. Each entry must appear in
 	// Catalog.Tags (closed vocabulary).
 	Tags []string `toml:"tags,omitempty"`
+	// Stores are project-owned store definitions (ADR 029).
+	Stores map[string]CatalogStore `toml:"stores,omitempty"`
 }
 
 // ID returns the bare project identifier domain/name.
@@ -200,6 +208,10 @@ func (c Catalog) Validate() error {
 	if err != nil {
 		return err
 	}
+	allowedDomains, err := tagSet(c.Domains, "catalog domains")
+	if err != nil {
+		return err
+	}
 	seenID := make(map[string]struct{}, len(c.Projects))
 	for _, p := range c.Projects {
 		name := strings.TrimSpace(p.Name)
@@ -216,6 +228,9 @@ func (c Catalog) Validate() error {
 		}
 		if err := validateIdentitySegment("domain", domain); err != nil {
 			return fmt.Errorf("project %q: %w", name, err)
+		}
+		if _, ok := allowedDomains[domain]; !ok {
+			return fmt.Errorf("project %q: domain %q not declared in catalog domains", name, domain)
 		}
 		if err := validateIdentitySegment("name", name); err != nil {
 			return fmt.Errorf("project %q: %w", name, err)
@@ -243,6 +258,9 @@ func (c Catalog) Validate() error {
 			}
 			seen[t] = struct{}{}
 		}
+	}
+	if err := c.validateStores(allowedDomains, allowed); err != nil {
+		return err
 	}
 	return nil
 }

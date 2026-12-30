@@ -4,16 +4,33 @@ package v1alpha1
 // Store: named collection. Repository: one location of that store.
 // Resource (a dataset inside a store) is not modeled in v1.
 //
+// Ownership is nested (ADR 029): a store is defined on a domain, tag, or
+// project. Same local name under two owners is two stores.
 // Yerk replica remains a git checkout. Do not name repositories "replica".
 
 // Catalog-local name (same charset as ADR 012 segments / tags).
 #StoreName:      #IdentitySegment
 #RepositoryName: #IdentitySegment
 
+#StoreOwnerKind: "domain" | "tag" | "project"
+
+// Who defines the store. id is a domain name, tag name, or project bare id.
+#StoreOwner: {
+	kind: "domain"
+	id:   #ProjectDomain
+} | {
+	kind: "tag"
+	id:   #Tag
+} | {
+	kind: "project"
+	id:   #ProjectID
+}
+
 // RFC 34 #RepositoryLocation.kind
 #RepositoryKind: "share" | "object-storage"
 
 // Store selector URI: query on a project identity URI (not on #ProjectRef.uri).
+// Selects a store that project sees (owned or inherited) by local name.
 // Canonical query order: store, then repository.
 _storeSelectorURIPattern: "\(_projectURIPattern)\\?store=\(_identityPattern)(&repository=\(_identityPattern))?"
 
@@ -44,22 +61,25 @@ _storeSelectorURIPattern: "\(_projectURIPattern)\\?store=\(_identityPattern)(&re
 	description?:      string
 	defaultRepository: #RepositoryName
 	repositories: [#StoreRepository, ...#StoreRepository]
+	// Set on Store / StoreList / resolve dumps. Optional when nested under owner in catalog.
+	owner?: #StoreOwner
 }
 
-// Domain → store names (catalog [domain.<name>]).
-#DomainStoreBinding: {
+// Catalog [domain.<name>] owned stores.
+#DomainStores: {
 	name: #ProjectDomain
-	stores: [#StoreName, ...#StoreName]
+	stores: [...#StoreSpec]
 }
 
-// Declared tag → store names (catalog [tag.<name>]; tag must be in Catalog.tags).
-#TagStoreBinding: {
+// Catalog [tag.<name>] owned stores (name must be in Catalog.tags).
+#TagStores: {
 	name: #Tag
-	stores: [#StoreName, ...#StoreName]
+	stores: [...#StoreSpec]
 }
 
-// config.toml overlay for one store (same table path as catalog [stores.<name>]).
+// config.toml overlay for one owned store (same nest as catalog, not top-level [stores]).
 #HostStoreOverlay: {
+	owner:              #StoreOwner
 	name:               #StoreName
 	defaultRepository?: #RepositoryName
 	repositories?: [...#HostStoreRepositoryOverlay]
@@ -73,21 +93,43 @@ _storeSelectorURIPattern: "\(_projectURIPattern)\\?store=\(_identityPattern)(&re
 	remote?:   string
 }
 
+#DomainURI: string & =~"^yerk-domain:\(_identityPattern)$"
+#TagURI:    string & =~"^yerk-tag:\(_identityPattern)$"
+
+#Domain: {
+	#ResourceMeta
+	kind: "Domain"
+	uri:  #DomainURI
+	name: #ProjectDomain
+	stores?: [...#StoreSpec]
+	projects?: [...#ProjectRef]
+}
+
+#TagResource: {
+	#ResourceMeta
+	kind: "Tag"
+	uri:  #TagURI
+	name: #Tag
+	stores?: [...#StoreSpec]
+	projects?: [...#ProjectRef]
+}
+
 // Wire resource: one store (`yerk store get`).
 #Store: {
 	#ResourceMeta
 	kind: "Store"
 	#StoreSpec
+	owner: #StoreOwner
 }
 
-// Wire resource: every catalog store after host overlay (`yerk store list`).
+// Wire resource: every owned store after host overlay (`yerk store list`).
 #StoreList: {
 	#ResourceMeta
 	kind: "StoreList"
 	stores: [...#StoreSpec]
 }
 
-// Wire resource: stores bound to one project, effective locators
+// Wire resource: stores a project sees, effective locators
 // (`yerk project store resolve` / `yerk get` with store query).
 #StoreResolve: {
 	#ResourceMeta
@@ -99,38 +141,54 @@ _storeSelectorURIPattern: "\(_projectURIPattern)\\?store=\(_identityPattern)(&re
 }
 
 _examples: {
-	repoTigris: #StoreRepository & {
-		name: "tigris"
-		kind: "object-storage"
-		url:  "s3://salotz-personal-sidecar"
-	}
-	repoLaptop: #StoreRepository & {
-		name:   "laptop"
-		kind:   "share"
-		url:    "~/.local/store/personal-sidecar"
-		method: "file"
+	repoLocal: #StoreRepository & {
+		name: "local"
+		kind: "share"
+		url:  "~/.local/store/bimker/data"
 	}
 	storeSpec: #StoreSpec & {
-		name:              "personal-sidecar"
-		defaultRepository: "tigris"
-		repositories: [repoTigris, repoLaptop]
+		name:              "data"
+		defaultRepository: "local"
+		repositories: [repoLocal]
+		owner: {
+			kind: "project"
+			id:   "personal/bimker"
+		}
 	}
-	domainBinding: #DomainStoreBinding & {
+	domainStores: #DomainStores & {
 		name: "personal"
-		stores: ["personal-sidecar"]
+		stores: [{
+			name:              "private"
+			defaultRepository: "local"
+			repositories: [{
+				name: "local"
+				kind: "share"
+				url:  "~/.local/store/personal-private"
+			}]
+		}]
 	}
-	tagBinding: #TagStoreBinding & {
+	tagStores: #TagStores & {
 		name: "mool"
-		stores: ["mool-dvc"]
+		stores: [{
+			name:              "dvc"
+			defaultRepository: "local"
+			repositories: [{
+				name: "local"
+				kind: "share"
+				url:  "~/.local/store/mool-dvc"
+			}]
+		}]
 	}
 	hostOverlay: #HostStoreOverlay & {
-		name:              "personal-sidecar"
-		defaultRepository: "laptop"
+		owner: {
+			kind: "project"
+			id:   "personal/bimker"
+		}
+		name:              "data"
+		defaultRepository: "local"
 		repositories: [{
-			name:     "tigris"
-			method:   "rclone"
-			endpoint: "https://t3.storage.dev"
-			remote:   "tigris"
+			name:   "local"
+			method: "file"
 		}]
 	}
 	store: #Store & storeSpec & {
@@ -144,23 +202,23 @@ _examples: {
 	}
 	storeSelector: #StoreSelector & {
 		domain:      "personal"
-		name:        "wepy"
-		store:       "personal-sidecar"
-		selectorURI: "yerk://personal/wepy?store=personal-sidecar"
+		name:        "bimker"
+		store:       "data"
+		selectorURI: "yerk://personal/bimker?store=data"
 	}
 	storeSelectorRepo: #StoreSelector & {
 		domain:      "personal"
-		name:        "wepy"
-		store:       "personal-sidecar"
-		repository:  "tigris"
-		selectorURI: "yerk://personal/wepy?store=personal-sidecar&repository=tigris"
+		name:        "bimker"
+		store:       "data"
+		repository:  "local"
+		selectorURI: "yerk://personal/bimker?store=data&repository=local"
 	}
 	storeResolve: #StoreResolve & {
 		apiVersion: "yerk/v1alpha1"
 		kind:       "StoreResolve"
 		domain:     "personal"
-		name:       "wepy"
+		name:       "bimker"
 		stores: [storeSpec]
-		selectorURI: "yerk://personal/wepy?store=personal-sidecar"
+		selectorURI: "yerk://personal/bimker?store=data"
 	}
 }

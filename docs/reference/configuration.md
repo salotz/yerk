@@ -28,6 +28,7 @@ Status: **stub**
 - Effective style is **merged** (ADR 013)
 - **`[domains]`** — optional map domain name → host-absolute root (`~/…` ok)
 - **`[[projects]]`** — optional host rows matched by `name` + `domain`
+- **`[stores.<name>]`** — optional overlays of catalog store locators (`url`, `method`, `endpoint`, `remote`, `default_repository`). Do not restate bindings. Do not put secrets here. [ADR 029](../../design/decisions/029-catalog-stores.md)
 
 ```toml
 [workspace]
@@ -42,6 +43,10 @@ name = "bimker"
 domain = "personal"
 path = "~/.bimker"
 # workspace_style = "project-dir"
+
+# Overlay a catalog domain store (singular [domain], not [domains]):
+# [domain.personal.stores.private.repositories.local]
+# method = "file"
 ```
 
 ### Workspace path resolution (ADR 014)
@@ -93,4 +98,4 @@ Missing state bindings are noted but **not** listed under files. See
 ## See also
 
 - [Catalog reference](./catalog.md)
-- [ADR 013](../../design/decisions/013-placement-policy-and-host-state.md), [ADR 014](../../design/decisions/014-host-local-path-model.md)
+- [ADR 013](../../design/decisions/013-placement-policy-and-host-state.md), [ADR 014](../../design/decisions/014-host-local-path-model.md), [ADR 029](../../design/decisions/029-catalog-stores.md)

@@ -12,19 +12,24 @@ const (
 
 // Kind names for TypeMeta-style Kind fields.
 const (
-	KindCatalog       = "Catalog"
-	KindProject       = "Project"
-	KindProjectStatus = "ProjectStatus"
-	KindReplicaStatus = "ReplicaStatus"
-	KindProjectInfo   = "ProjectInfo"
-	KindReplicaInfo   = "ReplicaInfo"
-	KindConfigResolve = "ConfigResolve"
-	KindToolConfig    = "ToolConfig"
-	KindToolContext   = "ToolContext"
-	KindDirContext    = "DirContext"
-	KindEnvVars       = "EnvVars"
+	KindCatalog        = "Catalog"
+	KindProject        = "Project"
+	KindProjectStatus  = "ProjectStatus"
+	KindReplicaStatus  = "ReplicaStatus"
+	KindProjectInfo    = "ProjectInfo"
+	KindReplicaInfo    = "ReplicaInfo"
+	KindConfigResolve  = "ConfigResolve"
+	KindToolConfig     = "ToolConfig"
+	KindToolContext    = "ToolContext"
+	KindDirContext     = "DirContext"
+	KindEnvVars        = "EnvVars"
 	KindLocationIndex  = "LocationIndex"
 	KindSubprojectInfo = "SubprojectInfo"
+	KindStore          = "Store"
+	KindStoreList      = "StoreList"
+	KindStoreResolve   = "StoreResolve"
+	KindDomain         = "Domain"
+	KindTag            = "Tag"
 )
 
 // Presence is on-disk presence of an expected path (replica checkout or
@@ -67,6 +72,8 @@ type CatalogProject struct {
 	DefaultReplica string `json:"defaultReplica,omitempty"`
 	// Tags are bulk-select labels (members of Catalog.Tags).
 	Tags []string `json:"tags,omitempty"`
+	// Stores are project-owned catalog definitions (no overlay, no inherited).
+	Stores []StoreSpec `json:"stores,omitempty"`
 }
 
 // Project is a catalog registry resource: identity and VCS metadata.
@@ -165,6 +172,7 @@ type ProjectInfo struct {
 	CatalogProject
 	Workspace   Workspace `json:"workspace"`
 	MatchedPath string    `json:"matchedPath,omitempty"`
+	// Stores on ProjectInfo are effective (union + overlay), not owned-only defs.
 }
 
 // ReplicaInfo is a single-replica read model for get/lookup (ADR 015). Cheap: no change/head.
@@ -345,4 +353,72 @@ type ProjectStatus struct {
 	CatalogProject
 	Workspace Workspace         `json:"workspace"`
 	Replicas  []ObservedReplica `json:"replicas,omitempty"`
+}
+
+// StoreRepository is one location of a store after host overlay (ADR 029).
+type StoreRepository struct {
+	Name     string `json:"name"`
+	Kind     string `json:"kind"`
+	URL      string `json:"url"`
+	Method   string `json:"method,omitempty"`
+	Endpoint string `json:"endpoint,omitempty"`
+	Remote   string `json:"remote,omitempty"`
+}
+
+// StoreOwner is who defines a store (ADR 029).
+type StoreOwner struct {
+	Kind string `json:"kind"`
+	ID   string `json:"id"`
+}
+
+// StoreSpec is a store definition without a wire envelope.
+type StoreSpec struct {
+	Name              string            `json:"name"`
+	Description       string            `json:"description,omitempty"`
+	DefaultRepository string            `json:"defaultRepository"`
+	Repositories      []StoreRepository `json:"repositories"`
+	Owner             *StoreOwner       `json:"owner,omitempty"`
+}
+
+// Store is one catalog store after overlay (`yerk store get`).
+type Store struct {
+	APIVersion string `json:"apiVersion"`
+	Kind       string `json:"kind"`
+	StoreSpec
+}
+
+// StoreList is every named store after overlay (`yerk store list`).
+type StoreList struct {
+	APIVersion string      `json:"apiVersion"`
+	Kind       string      `json:"kind"`
+	Stores     []StoreSpec `json:"stores"`
+}
+
+// StoreResolve is stores bound to one project (`yerk project store resolve` / get ?store=).
+type StoreResolve struct {
+	APIVersion string `json:"apiVersion"`
+	Kind       string `json:"kind"`
+	ProjectRef
+	Stores      []StoreSpec `json:"stores"`
+	SelectorURI string      `json:"selectorURI,omitempty"`
+}
+
+// Domain is a catalog domain vocabulary resource (`yerk get domain:personal`).
+type Domain struct {
+	APIVersion string       `json:"apiVersion"`
+	Kind       string       `json:"kind"`
+	URI        string       `json:"uri"`
+	Name       string       `json:"name"`
+	Stores     []StoreSpec  `json:"stores,omitempty"`
+	Projects   []ProjectRef `json:"projects,omitempty"`
+}
+
+// Tag is a catalog tag vocabulary resource (`yerk get tag:mool`).
+type Tag struct {
+	APIVersion string       `json:"apiVersion"`
+	Kind       string       `json:"kind"`
+	URI        string       `json:"uri"`
+	Name       string       `json:"name"`
+	Stores     []StoreSpec  `json:"stores,omitempty"`
+	Projects   []ProjectRef `json:"projects,omitempty"`
 }

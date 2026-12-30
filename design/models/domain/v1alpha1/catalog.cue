@@ -32,17 +32,17 @@ import "salotz.info/git/url"
 	#ResourceMeta
 	kind: "Catalog"
 
+	// Closed vocabulary of allowed project domains (ADR 029).
+	domains?: [...#ProjectDomain]
+
 	// Closed vocabulary of allowed project tags.
 	tags?: [...#Tag]
 
-	// Named stores (RFC 34). Bindings below attach them by name.
-	stores?: [...#StoreSpec]
+	// Domain-owned stores (catalog [domain.<name>.stores.*]).
+	domainStores?: [...#DomainStores]
 
-	// Catalog [domain.<name>] store lists.
-	domainStores?: [...#DomainStoreBinding]
-
-	// Catalog [tag.<name>] store lists (name must be in tags).
-	tagStores?: [...#TagStoreBinding]
+	// Tag-owned stores (catalog [tag.<name>.stores.*]; name must be in tags).
+	tagStores?: [...#TagStores]
 
 	// Registered project list.
 	projects: [...#Project]
@@ -63,6 +63,7 @@ _examples: {
 	catalog: #Catalog & {
 		apiVersion: "yerk/v1alpha1"
 		kind:       "Catalog"
+		domains: ["personal"]
 		tags: ["coding-tools", "go", "context"]
 		projects: [project]
 	}

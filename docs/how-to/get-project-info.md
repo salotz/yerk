@@ -5,7 +5,9 @@ Status: **draft**
 ## Forward (by identifier)
 
 ```sh
-yerk get personal/yerk
+yerk get personal/yerk              # ProjectInfo (includes effective stores)
+yerk get domain:personal            # Domain
+yerk get tag:devel                  # Tag
 yerk get personal/yerk/main
 yerk get yerk://personal/yerk/main
 yerk project get yerk          # short unique name

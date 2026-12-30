@@ -6,6 +6,8 @@
 //	URI:   yerk://personal/wumpus[/main]
 //
 // Short single-segment names expand against a catalog key list when unique.
+// Identity URIs reject query and fragment. A closed store-selector query on
+// project URIs is ParseStoreSelector (ADR 029).
 package id
 
 import (

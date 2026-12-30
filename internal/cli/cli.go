@@ -104,6 +104,7 @@ func NewRoot(streams IO) *cobra.Command {
 	root.AddCommand(newConfigCmd(streams))
 	root.AddCommand(newContextCmd(streams))
 	root.AddCommand(newCatalogCmd(streams))
+	root.AddCommand(newStoreCmd(streams))
 	root.AddCommand(newEnvvarsCmd(streams))
 
 	return root
@@ -476,21 +477,23 @@ func newGetCmd(streams IO) *cobra.Command {
 	var output string
 	cmd := &cobra.Command{
 		Use:   "get <id>",
-		Short: "Show project, replica, or subproject info by identifier",
+		Short: "Show project, replica, subproject, or store-resolve info by identifier",
 		Long: withEnv(`Read one project, replica, or subproject resource by identifier (ADR 015/026).
 
   yerk get <project-id>                 → project info (not default replica)
   yerk get <project-id>/<replica>       → replica info
   yerk get <project-id>/<replica>/<sub> → subproject info (nested path ok)
   yerk get yerk://domain/name[/replica[/sub…]]
+  yerk get 'yerk://domain/name?store=<store>' → StoreResolve (ADR 029)
 
 Id forms: short unique name, domain/name, or yerk://… (ADR 012). A project id
-never auto-expands to the main replica.
+never auto-expands to the main replica. Store selectors are project yerk://
+URIs only; quote them in shells.
 
 Default output is human key/value text. Pass --output json|yaml for a single
 api resource (apiVersion yerk/v1alpha1); --output table keeps human layout.
 
-See also: yerk project get, yerk replica get, yerk lookup.`, "get"),
+See also: yerk project get, yerk replica get, yerk lookup, yerk project store.`, "get"),
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := validateOutputFlag(output); err != nil {
@@ -499,6 +502,12 @@ See also: yerk project get, yerk replica get, yerk lookup.`, "get"),
 			cfg, cat, res, err := loadResolver(streams)
 			if err != nil {
 				return err
+			}
+			if id.IsKindID(args[0]) {
+				return printGetKind(streams, cfg, cat, args[0], output)
+			}
+			if hasStoreQuery(args[0]) {
+				return printGetStoreResolve(streams, cfg, cat, args[0], output)
 			}
 			_ = cfg
 			p, ref, err := resolveProjectArgs(cat, args)
@@ -587,6 +596,7 @@ func newProjectCmd(streams IO) *cobra.Command {
   yerk project destroy                 cascade replicas; --workspace-only to refuse
   yerk project ready <project-id>      ensure, prepare, create default replica, prepare replica
   yerk project get / lookup
+  yerk project store list / resolve
 
 Replica checkouts: yerk replica create.
 
@@ -594,6 +604,7 @@ Universal forms: yerk get, yerk lookup.`, "project"),
 		RunE: requireSubcommand,
 	}
 	root.AddCommand(newProjectGetCmd(streams))
+	root.AddCommand(newProjectStoreCmd(streams))
 	root.AddCommand(newProjectLookupCmd(streams))
 	root.AddCommand(newProjectSubprojectsCmd(streams))
 	root.AddCommand(newProjectEnsureCmd(streams))
@@ -915,6 +926,9 @@ func loadResolver(streams IO) (config.Config, config.Catalog, project.Resolver, 
 	if err != nil {
 		return config.Config{}, config.Catalog{}, project.Resolver{}, err
 	}
+	if err := cfg.ValidateStoreOverlays(cat); err != nil {
+		return config.Config{}, config.Catalog{}, project.Resolver{}, err
+	}
 	res, err := project.NewResolver(cfg, gitcmd.New())
 	if err != nil {
 		return config.Config{}, config.Catalog{}, project.Resolver{}, err
@@ -1146,6 +1160,13 @@ func printProjectInfo(w io.Writer, info api.ProjectInfo, output string) error {
 	fmt.Fprintf(w, "remote:\t%s\n", dash(info.Remote))
 	fmt.Fprintf(w, "defaultReplica:\t%s\n", dash(info.DefaultReplica))
 	fmt.Fprintf(w, "tags:\t%s\n", dash(strings.Join(info.Tags, ",")))
+	if len(info.Stores) > 0 {
+		names := make([]string, 0, len(info.Stores))
+		for _, st := range info.Stores {
+			names = append(names, st.Name)
+		}
+		fmt.Fprintf(w, "stores:\t%s\n", strings.Join(names, ","))
+	}
 	printWorkspaceKV(w, "workspace", info.Workspace)
 	if info.MatchedPath != "" {
 		fmt.Fprintf(w, "matchedPath:\t%s\n", info.MatchedPath)

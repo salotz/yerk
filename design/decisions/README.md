@@ -32,3 +32,4 @@ Architecture decision records for `yerk`.
 | [026](./026-subproject-identity.md) | Subproject identity (nested `yerk://` after replica) |
 | [027](./027-project-and-replica-lifecycle.md) | Project/replica lifecycle |
 | [028](./028-locals-use-linkfarm.md) | Locals link method uses linkfarm |
+| [029](./029-catalog-stores.md) | Catalog stores and repositories |

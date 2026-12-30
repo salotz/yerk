@@ -9,6 +9,22 @@ Audience is end users.
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-29
+
+Catalog stores (RFC 34) and a closed domain vocabulary.
+
+### Breakages
+
+- `catalog.toml` must declare `domains = […]`. Every project `domain` must be a member (same class of load error as undeclared tags).
+- Stores are owned by a domain, tag, or project row. There is no top-level `[stores.*]` name list. Existing catalogs that used that shape must be rewritten ([ADR 029](./design/decisions/029-catalog-stores.md)).
+- `config.toml` store overlays nest the same way (`[domain.*]`, `[tag.*]`, `[projects.stores.*]`). They cannot sit under `[domains]` (path-root string map).
+
+### Improvements
+
+- Read-only store CLI: `yerk store list|get`, `yerk project store list|resolve`.
+- `yerk get` accepts domain/tag ids (`domain:personal`, `yerk-domain:personal`, `tag:mool`, `yerk-tag:mool`) and project store selectors (`yerk://personal/yerk?store=data`).
+- `ProjectInfo` includes effective stores (domain + tag + project union, host overlay).
+
 ## [0.2.3] - 2026-12-15
 
 Default locals link method plants through `linkfarm`.

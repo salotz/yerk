@@ -55,6 +55,10 @@ type Config struct {
 	// Use for absolute/~/ overrides, relative path under the domain root,
 	// and later host knobs (workspace_style, etc.).
 	Projects []HostProject `toml:"projects"`
+	// Domain overlays catalog domain-owned stores (not [domains] path roots).
+	Domain map[string]OwnedHostStores `toml:"domain,omitempty"`
+	// Tag overlays catalog tag-owned stores.
+	Tag map[string]OwnedHostStores `toml:"tag,omitempty"`
 }
 
 // Host is optional host identity for locals overlay keys (ADR 027).
@@ -99,6 +103,8 @@ type HostProject struct {
 	Style StyleSpec `toml:"-"`
 	// LFSSkipSmudge applies git lfs install --local --skip-smudge on replica prepare (ADR 027).
 	LFSSkipSmudge bool `toml:"lfs_skip_smudge,omitempty"`
+	// Stores overlays project-owned catalog stores on this host.
+	Stores map[string]HostStore `toml:"stores,omitempty"`
 }
 
 // ID returns the bare project identifier domain/name.
@@ -250,7 +256,7 @@ func (c Config) ValidateHostProjects() error {
 		seen[label] = struct{}{}
 		// path may be empty (default to domain root + name)
 	}
-	return nil
+	return c.validateStoreOverlayShape()
 }
 
 // ExpandUser expands a leading "~" or "~/" to the process user's home directory.

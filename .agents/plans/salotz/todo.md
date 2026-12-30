@@ -8,14 +8,6 @@ unrelated tracks into a single “mega plan.”
 
 ## In Progress
 
-### catalog-stores
-
-Catalog stores and repositories (RFC 34), domain/tag/project bindings,
-config URL overlays, read-only `yerk store` / `yerk project store`.
-Replica: `yerk://personal/yerk/stores`.
-**Next:** Phase 1 ADR (stores, bindings, overlay, CLI, selector URI).
-Plan: [./catalog-stores/](./catalog-stores/).
-
 ### lifecycle
 
 Project/replica state machines, prepare/unprepare, composers

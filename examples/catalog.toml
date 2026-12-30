@@ -1,26 +1,26 @@
 # Example yerk project catalog.
 # Copy to ~/.config/yerk/catalog.toml (or set YERK__CATALOG / YERK__CONFIG_DIR).
 #
-# Catalog is the portable registry: identity, remote, tags, optional style
-# overrides. Host placement: config.toml [domains] default <root>/<name>
-# and optional [[projects]] path overrides (ADR 014). Domain is the id
-# namespace (ADR 012); optional domain roots use the same string.
+# Catalog is the portable registry: identity, remote, tags, stores (ADR 029).
+# Host placement: config.toml [domains] default <root>/<name>
+# and optional [[projects]] path overrides (ADR 014).
 #
-# Optional placement fields (ADR 013 / 016 / 018):
-#   workspace_style = "project-dir"
-#   workspace_style = "name-tags"
-#   workspace_style = { style = "name-tags", main_dir = "~/.app", replica_dir = "~/tree/…/app" }
-#   replica_method = "worktree"   # or "clone" for yerk replica create
+# Closed vocabularies (ADR 010 / 029):
+#   domains = ["personal"]
+#   tags = ["devel"]
 #
-# Declare the closed tag vocabulary first (ADR 010).
-#
-# Optional catalog-wide subproject markers (contents-as-name):
-#   # omitted [subproject] → hardcoded default (.prjx-subproject.str)
-#   # [subproject]
-#   # sentinels = []                 # disable scanning
-#   # sentinels = [".other-marker"]  # replace default (not a union)
+# Stores are owned by domain, tag, or the last [[projects]] row.
+# No top-level [stores.*]. Do not nest overlays under config [domains].
 
+domains = ["personal"]
 tags = []
+
+# Optional shared domain store:
+# [domain.personal.stores.private]
+# default_repository = "local"
+# [domain.personal.stores.private.repositories.local]
+# kind = "share"
+# url = "~/.local/store/personal-private"
 
 [[projects]]
 name = "example"
@@ -29,3 +29,10 @@ remote = "git@github.com:example/example.git"
 # tags = ["devel"]
 # default_replica = "main"
 # workspace_style = "workspace-dir"
+
+# Project-owned store (dotted keys attach to the last [[projects]]):
+# [projects.stores.data]
+# default_repository = "local"
+# [projects.stores.data.repositories.local]
+# kind = "share"
+# url = "~/.local/store/example/data"

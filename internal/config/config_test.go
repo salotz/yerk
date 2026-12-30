@@ -51,6 +51,7 @@ path = "/elsewhere/odd"
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(catPath, []byte(`
+domains = ["personal", "work", "scratch"]
 tags = ["devel"]
 
 [[projects]]
@@ -293,7 +294,8 @@ func TestCatalogValidateTags(t *testing.T) {
 	t.Parallel()
 
 	ok := config.Catalog{
-		Tags: []string{"devel", "work"},
+		Domains: []string{"personal"},
+		Tags:    []string{"devel", "work"},
 		Projects: []config.Project{
 			{Name: "a", Domain: "personal", Tags: []string{"devel"}},
 			{Name: "b", Domain: "personal"},
@@ -304,6 +306,7 @@ func TestCatalogValidateTags(t *testing.T) {
 	}
 
 	emptyVocabOK := config.Catalog{
+		Domains:  []string{"personal"},
 		Tags:     nil,
 		Projects: []config.Project{{Name: "a", Domain: "personal"}},
 	}
@@ -339,6 +342,7 @@ func TestCatalogValidateTags(t *testing.T) {
 		{
 			name: "duplicate project tag",
 			cat: config.Catalog{
+				Domains:  []string{"personal"},
 				Tags:     []string{"devel"},
 				Projects: []config.Project{{Name: "a", Domain: "personal", Tags: []string{"devel", "devel"}}},
 			},
@@ -383,6 +387,7 @@ workspace_style = { style = "name-tags", main_dir = "/home/u/.bimker", replica_d
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(catPath, []byte(`
+domains = ["personal", "work", "scratch"]
 tags = []
 
 [[projects]]
@@ -522,6 +527,7 @@ func TestEffectiveSentinelsCatalogTOML(t *testing.T) {
 		{
 			name: "omit table",
 			body: `
+domains = ["scratch"]
 [[projects]]
 name = "demo"
 domain = "scratch"
@@ -532,6 +538,7 @@ remote = "git@example.com:x/demo.git"
 		{
 			name: "table without sentinels key",
 			body: `
+domains = ["scratch"]
 [subproject]
 
 [[projects]]
@@ -544,6 +551,7 @@ remote = "git@example.com:x/demo.git"
 		{
 			name: "empty list disables",
 			body: `
+domains = ["scratch"]
 [subproject]
 sentinels = []
 
@@ -557,6 +565,7 @@ remote = "git@example.com:x/demo.git"
 		{
 			name: "explicit list replaces default",
 			body: `
+domains = ["scratch"]
 [subproject]
 sentinels = [".other-marker"]
 

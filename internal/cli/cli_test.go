@@ -22,13 +22,20 @@ func setYerkHostEnv(t *testing.T, dir string) {
 	t.Setenv("YERK__WORKSPACE_STYLE", "")
 }
 
+func ensureCatalogDomains(cat string) string {
+	if strings.Contains(cat, "domains =") || !strings.Contains(cat, "[[projects]]") {
+		return cat
+	}
+	return "domains = [\"personal\", \"work\", \"scratch\"]\n" + cat
+}
+
 // writeHostConfig writes config.toml + catalog.toml for isolated host fixtures.
 func writeHostConfig(t *testing.T, dir, cfgBody, catBody string) {
 	t.Helper()
 	if err := os.WriteFile(filepath.Join(dir, "config.toml"), []byte(cfgBody), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "catalog.toml"), []byte(catBody), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "catalog.toml"), []byte(ensureCatalogDomains(catBody)), 0o644); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -70,6 +77,7 @@ domain = "personal"
 path = "` + missingWS + `"
 `)
 	cat := []byte(`
+domains = ["personal", "work", "scratch"]
 tags = ["devel"]
 
 [[projects]]
@@ -88,7 +96,7 @@ default_replica = "main"
 	if err := os.WriteFile(filepath.Join(dir, "config.toml"), cfg, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "catalog.toml"), cat, 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "catalog.toml"), []byte(ensureCatalogDomains(string(cat))), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	setYerkHostEnv(t, dir)
@@ -278,6 +286,7 @@ remote = "git@example.com:b/w.git"
 func TestStatusUnknownTag(t *testing.T) {
 	dir := t.TempDir()
 	cat := []byte(`
+domains = ["personal", "work", "scratch"]
 tags = ["devel"]
 
 [[projects]]
@@ -286,7 +295,7 @@ domain = "personal"
 remote = "git@example.com:salotz/yerk.git"
 tags = ["devel"]
 `)
-	if err := os.WriteFile(filepath.Join(dir, "catalog.toml"), cat, 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "catalog.toml"), []byte(ensureCatalogDomains(string(cat))), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	setYerkHostEnv(t, dir)
@@ -325,6 +334,7 @@ domain = "personal"
 path = "` + officeWS + `"
 `)
 	cat := []byte(`
+domains = ["personal", "work", "scratch"]
 tags = ["devel", "work"]
 
 [[projects]]
@@ -344,7 +354,7 @@ tags = ["work"]
 	if err := os.WriteFile(filepath.Join(dir, "config.toml"), cfg, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "catalog.toml"), cat, 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "catalog.toml"), []byte(ensureCatalogDomains(string(cat))), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	setYerkHostEnv(t, dir)
@@ -505,6 +515,7 @@ func TestConfigAndCatalogHelpers(t *testing.T) {
 
 	// Seed a small catalog and assert table show (no sample project tags).
 	catBody := `
+domains = ["personal", "work", "scratch"]
 tags = []
 
 [[projects]]
@@ -513,7 +524,7 @@ domain = "personal"
 remote = "git@example.com:a/alpha.git"
 default_replica = "main"
 `
-	if err := os.WriteFile(filepath.Join(dir, "catalog.toml"), []byte(catBody), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "catalog.toml"), []byte(ensureCatalogDomains(catBody)), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	out.Reset()
@@ -576,6 +587,7 @@ domain = "personal"
 path = "` + betaWS + `"
 `)
 	cat := []byte(`
+domains = ["personal", "work", "scratch"]
 tags = []
 
 [[projects]]
@@ -587,7 +599,7 @@ default_replica = "main"
 	if err := os.WriteFile(filepath.Join(dir, "config.toml"), cfg, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "catalog.toml"), cat, 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "catalog.toml"), []byte(ensureCatalogDomains(string(cat))), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	setYerkHostEnv(t, dir)
@@ -642,6 +654,7 @@ domain = "personal"
 path = "` + betaWS + `"
 `)
 	cat := []byte(`
+domains = ["personal", "work", "scratch"]
 tags = []
 
 [[projects]]
@@ -653,7 +666,7 @@ default_replica = "main"
 	if err := os.WriteFile(filepath.Join(dir, "config.toml"), cfg, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "catalog.toml"), cat, 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "catalog.toml"), []byte(ensureCatalogDomains(string(cat))), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	setYerkHostEnv(t, dir)
@@ -1008,6 +1021,7 @@ domain = "personal"
 path = "` + alphaWS + `"
 `)
 	cat := []byte(`
+domains = ["personal", "work", "scratch"]
 tags = []
 
 [[projects]]
@@ -1019,7 +1033,7 @@ default_replica = "main"
 	if err := os.WriteFile(filepath.Join(dir, "config.toml"), cfg, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "catalog.toml"), cat, 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "catalog.toml"), []byte(ensureCatalogDomains(string(cat))), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	setYerkHostEnv(t, dir)
@@ -1097,6 +1111,7 @@ domain = "personal"
 path = "` + alphaWS + `"
 `)
 	cat := []byte(`
+domains = ["personal", "work", "scratch"]
 tags = []
 
 [[projects]]
@@ -1109,7 +1124,7 @@ replica_method = "clone"
 	if err := os.WriteFile(filepath.Join(dir, "config.toml"), cfg, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "catalog.toml"), cat, 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "catalog.toml"), []byte(ensureCatalogDomains(string(cat))), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	setYerkHostEnv(t, dir)
@@ -1160,6 +1175,7 @@ domain = "personal"
 path = "` + yerkWS + `"
 `)
 	cat := []byte(`
+domains = ["personal", "work", "scratch"]
 tags = []
 
 [[projects]]
@@ -1171,7 +1187,7 @@ default_replica = "main"
 	if err := os.WriteFile(filepath.Join(dir, "config.toml"), cfg, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "catalog.toml"), cat, 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "catalog.toml"), []byte(ensureCatalogDomains(string(cat))), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	setYerkHostEnv(t, dir)
@@ -1271,6 +1287,7 @@ domain = "personal"
 path = "` + betaWS + `"
 `)
 	cat := []byte(`
+domains = ["personal", "work", "scratch"]
 tags = ["devel", "work"]
 
 [[projects]]
@@ -1288,7 +1305,7 @@ tags = ["work"]
 	if err := os.WriteFile(filepath.Join(dir, "config.toml"), cfg, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "catalog.toml"), cat, 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "catalog.toml"), []byte(ensureCatalogDomains(string(cat))), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	setYerkHostEnv(t, dir)
@@ -1325,6 +1342,7 @@ tags = ["work"]
 	}
 	// empty-tag needs a declared tag with zero members — recreate catalog
 	catEmpty := []byte(`
+domains = ["personal", "work", "scratch"]
 tags = ["devel", "work"]
 
 [[projects]]
@@ -1333,7 +1351,7 @@ domain = "personal"
 remote = "git@example.com:a/alpha.git"
 tags = ["devel"]
 `)
-	if err := os.WriteFile(filepath.Join(dir, "catalog.toml"), catEmpty, 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "catalog.toml"), []byte(ensureCatalogDomains(string(catEmpty))), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	for _, tc := range cases {
@@ -1369,6 +1387,7 @@ domain = "work"
 path = "` + betaWS + `"
 `)
 	cat := []byte(`
+domains = ["personal", "work", "scratch"]
 tags = ["devel"]
 
 [[projects]]
@@ -1386,7 +1405,7 @@ tags = ["devel"]
 	if err := os.WriteFile(filepath.Join(dir, "config.toml"), cfg, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "catalog.toml"), cat, 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "catalog.toml"), []byte(ensureCatalogDomains(string(cat))), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	setYerkHostEnv(t, dir)

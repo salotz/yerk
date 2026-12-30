@@ -73,8 +73,9 @@ not the relative filesystem path of the directory.
 
 ### Non-goals
 
-- File paths in `yerk://` (no query, fragment, or extra identity segments
+- File paths in `yerk://` (no fragment or extra identity segments
   meaning “a file”).
+  Store selector query is [029](./029-catalog-stores.md) and only on project URIs.
 - Catalog rows for subprojects.
 - Auto-composing dotted names from parent sentinels.
 

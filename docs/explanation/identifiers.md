@@ -21,6 +21,11 @@ sits on disk. Workspace **style** can change path math; the id does not.
 - Ambiguous short names **error** with candidates listed.
 - A project id does **not** auto-mean the default replica; replica needs an
   explicit third segment or second CLI argument.
+- Identity URIs stay query-free.
+  A closed **store selector** query is allowed on **project** `yerk://` URIs only
+  (`?store=` / optional `&repository=`; [ADR 029](../../design/decisions/029-catalog-stores.md)).
+  Not on bare ids, replica URIs, or subproject URIs.
+  `yerk get 'yerk://personal/wepy?store=personal-sidecar'` is the machine form.
 
 ## Commands
 
@@ -30,7 +35,9 @@ sits on disk. Workspace **style** can change path math; the id does not.
 **Forward get** (id → resource):
 
 ```sh
-yerk get personal/yerk              # project info
+yerk get domain:personal            # Domain (yerk-domain:personal)
+yerk get tag:devel                  # Tag (yerk-tag:devel)
+yerk get personal/yerk              # project info (effective stores)
 yerk get personal/yerk/main         # replica info
 yerk get personal/yerk/main/alpha         # subproject info
 yerk get personal/yerk/main/alpha/green   # nested subproject (name chain)
@@ -58,5 +65,6 @@ Full resource from a path: `yerk lookup . --output json` (or yaml), or
 
 - [ADR 012](../../design/decisions/012-identifiers-and-yerk-uri.md)
 - [ADR 015](../../design/decisions/015-get-and-lookup.md)
+- [ADR 029](../../design/decisions/029-catalog-stores.md)
 - [API resources (ADR 011)](../../design/decisions/011-api-resources.md)
 - [Commands reference](../reference/commands.md)

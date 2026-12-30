@@ -1,6 +1,7 @@
 package api
 
 import (
+	"fmt"
 	"sort"
 	"strings"
 
@@ -260,4 +261,182 @@ func copyStrings(in []string) []string {
 	out := make([]string, len(in))
 	copy(out, in)
 	return out
+}
+
+// StoreSpecFromEffective maps an overlay-merged store to a wire spec.
+func StoreSpecFromEffective(es config.EffectiveStore) StoreSpec {
+	repos := make([]StoreRepository, 0, len(es.Repositories))
+	for _, r := range es.Repositories {
+		repos = append(repos, StoreRepository{
+			Name:     r.Name,
+			Kind:     r.Kind,
+			URL:      r.URL,
+			Method:   r.Method,
+			Endpoint: r.Endpoint,
+			Remote:   r.Remote,
+		})
+	}
+	spec := StoreSpec{
+		Name:              es.Name,
+		Description:       es.Description,
+		DefaultRepository: es.DefaultRepository,
+		Repositories:      repos,
+	}
+	if es.OwnerKind != "" && es.OwnerID != "" {
+		spec.Owner = &StoreOwner{Kind: es.OwnerKind, ID: es.OwnerID}
+	}
+	return spec
+}
+
+// StoreFromEffective returns a Store resource.
+func StoreFromEffective(es config.EffectiveStore) Store {
+	out := NewStore()
+	out.StoreSpec = StoreSpecFromEffective(es)
+	return out
+}
+
+// StoreListFromEffective returns a StoreList resource.
+func StoreListFromEffective(stores []config.EffectiveStore) StoreList {
+	out := NewStoreList()
+	out.Stores = make([]StoreSpec, 0, len(stores))
+	for _, es := range stores {
+		out.Stores = append(out.Stores, StoreSpecFromEffective(es))
+	}
+	return out
+}
+
+// StoreResolveFromEffective returns a StoreResolve resource for a project.
+func StoreResolveFromEffective(domain, name string, stores []config.EffectiveStore, selectorURI string) StoreResolve {
+	out := NewStoreResolve()
+	out.ProjectRef = ProjectRefFrom(domain, name)
+	out.Stores = make([]StoreSpec, 0, len(stores))
+	for _, es := range stores {
+		out.Stores = append(out.Stores, StoreSpecFromEffective(es))
+	}
+	out.SelectorURI = strings.TrimSpace(selectorURI)
+	return out
+}
+
+// NewStore returns a Store with TypeMeta fields set.
+func StoreSpecsFromCatalogMap(ownerKind, ownerID string, stores map[string]config.CatalogStore) []StoreSpec {
+	if len(stores) == 0 {
+		return nil
+	}
+	names := make([]string, 0, len(stores))
+	for n := range stores {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	out := make([]StoreSpec, 0, len(names))
+	for _, name := range names {
+		es, err := (config.Config{}).OverlayStore(ownerKind, ownerID, name, stores[name])
+		if err != nil {
+			continue
+		}
+		out = append(out, StoreSpecFromEffective(es))
+	}
+	return out
+}
+
+// DomainFromCatalog builds a Domain resource (owned stores after overlay).
+func DomainFromCatalog(cfg config.Config, cat config.Catalog, name string) (Domain, error) {
+	name = strings.TrimSpace(name)
+	found := false
+	for _, d := range cat.Domains {
+		if d == name {
+			found = true
+			break
+		}
+	}
+	if !found {
+		return Domain{}, fmt.Errorf("domain %q not declared in catalog domains", name)
+	}
+	out := NewDomain()
+	out.Name = name
+	out.URI = id.KindRef{Kind: id.KindDomain, Name: name}.URI()
+	if group, ok := cat.Domain[name]; ok {
+		specs := make([]StoreSpec, 0, len(group.Stores))
+		for _, n := range sortedMapKeys(group.Stores) {
+			st := group.Stores[n]
+			es, err := cfg.OverlayStore(config.StoreOwnerDomain, name, n, st)
+			if err != nil {
+				return Domain{}, err
+			}
+			specs = append(specs, StoreSpecFromEffective(es))
+		}
+		out.Stores = specs
+	}
+	for _, p := range cat.FilterDomain(name) {
+		out.Projects = append(out.Projects, ProjectRefFrom(p.Domain, p.Name))
+	}
+	return out, nil
+}
+
+// TagFromCatalog builds a Tag resource (owned stores after overlay).
+func TagFromCatalog(cfg config.Config, cat config.Catalog, name string) (Tag, error) {
+	name = strings.TrimSpace(name)
+	if !cat.HasTag(name) {
+		return Tag{}, fmt.Errorf("unknown tag %q (not in catalog tags)", name)
+	}
+	out := NewTag()
+	out.Name = name
+	out.URI = id.KindRef{Kind: id.KindTag, Name: name}.URI()
+	if group, ok := cat.Tag[name]; ok {
+		specs := make([]StoreSpec, 0, len(group.Stores))
+		for _, n := range sortedMapKeys(group.Stores) {
+			st := group.Stores[n]
+			es, err := cfg.OverlayStore(config.StoreOwnerTag, name, n, st)
+			if err != nil {
+				return Tag{}, err
+			}
+			specs = append(specs, StoreSpecFromEffective(es))
+		}
+		out.Stores = specs
+	}
+	for _, p := range cat.FilterTag(name) {
+		out.Projects = append(out.Projects, ProjectRefFrom(p.Domain, p.Name))
+	}
+	return out, nil
+}
+
+func sortedMapKeys[V any](m map[string]V) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+func NewDomain() Domain {
+	return Domain{APIVersion: APIVersion, Kind: KindDomain}
+}
+
+func NewTag() Tag {
+	return Tag{APIVersion: APIVersion, Kind: KindTag}
+}
+
+func NewStore() Store {
+	return Store{
+		APIVersion: APIVersion,
+		Kind:       KindStore,
+	}
+}
+
+// NewStoreList returns a StoreList with TypeMeta fields set and an empty list.
+func NewStoreList() StoreList {
+	return StoreList{
+		APIVersion: APIVersion,
+		Kind:       KindStoreList,
+		Stores:     []StoreSpec{},
+	}
+}
+
+// NewStoreResolve returns a StoreResolve with TypeMeta fields set and an empty list.
+func NewStoreResolve() StoreResolve {
+	return StoreResolve{
+		APIVersion: APIVersion,
+		Kind:       KindStoreResolve,
+		Stores:     []StoreSpec{},
+	}
 }

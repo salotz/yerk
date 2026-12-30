@@ -15,7 +15,9 @@ package v1alpha1
 	#ToolConfig |
 	#Store |
 	#StoreList |
-	#StoreResolve
+	#StoreResolve |
+	#Domain |
+	#TagResource
 
 _examples: {
 	asProject: #Resource & {
@@ -92,12 +94,16 @@ _examples: {
 	asStore: #Resource & {
 		apiVersion:        "yerk/v1alpha1"
 		kind:              "Store"
-		name:              "personal-sidecar"
-		defaultRepository: "tigris"
+		name:              "data"
+		defaultRepository: "local"
+		owner: {
+			kind: "project"
+			id:   "personal/bimker"
+		}
 		repositories: [{
-			name: "tigris"
-			kind: "object-storage"
-			url:  "s3://salotz-personal-sidecar"
+			name: "local"
+			kind: "share"
+			url:  "~/.local/store/bimker/data"
 		}]
 	}
 	asStoreList: #Resource & {

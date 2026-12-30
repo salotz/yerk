@@ -38,6 +38,8 @@ It speaks PRJX vocabulary; it does not redefine the PRJX spec.
 | **Presence status**       | Whether the expected replica path is missing, present, or invalid on disk.                                                                                                                                                    |
 | **Lifecycle**             | Host FSM for a cataloged project (`declared` \| `workspace` \| `prepared` \| `invalid`) and each replica (`absent` \| `present` \| `prepared` \| `invalid`). Orthogonal to change status. Classify via `yerk state update` (ADR 027). |
 | **Local (config)**        | Host-only files installed from the **locals library** into a workspace or replica on **prepare**, plus optional git-config (LFS skip-smudge). Library layout ADR 027. Not a user-facing `yerk locals` command.                 |
+| **Store**                 | Named application-data collection ([RFC 34](https://standards.salotz.info/rfcs/salotz.034_storage-vocabulary/)): sidecar, DVC CAS. Catalog `[stores.*]`. Not a git replica. [ADR 029](./decisions/029-catalog-stores.md). |
+| **Repository**            | One location of a store (`object-storage` or `share` URL). Host `config.toml` may overlay URL / method / endpoint / remote. Not a yerk replica. |
 
 ### Avoid conflating
 
@@ -53,6 +55,8 @@ It speaks PRJX vocabulary; it does not redefine the PRJX spec.
   prepare edge. Drift of host-local bytes is not a state.
 - **Hooks are not states.** User scripts may run on transitions later;
   preparing is the process of going to `prepared`.
+- **Store repository ≠ yerk replica.** Replica is a git checkout; a store repository is one location of sidecar/blob data.
+- **Store ≠ RFC 34 resource.** A resource is a dataset inside a store; yerk does not catalog resources in v1.
 
 ---
 
@@ -79,6 +83,8 @@ It speaks PRJX vocabulary; it does not redefine the PRJX spec.
 | Explain placement | resolve config | `yerk config resolve <project-id>` (contribution stack; ADR 013) |
 | Agent context dump | context | `yerk context`; `yerk context dir [path]` (ADR 017) |
 | Sync | pull / push | later — **design semantics first** (no stub CLI) |
+| List/get stores | store | `yerk store list` / `store get <owner> <name>` — nested ownership + overlay ([ADR 029](./decisions/029-catalog-stores.md)) |
+| Project store attachment | project store | `yerk project store list <id>` / `resolve <id> [<store>]`; `get` with `?store=` ([ADR 029](./decisions/029-catalog-stores.md)) |
 
 Materialize **workspace** (`yerk workspace ensure`) and materialize **replica**
 (`yerk replica materialize`) are always separate steps in the model. Session
@@ -127,6 +133,11 @@ replica:  <domain>/<name>/<replica>
           yerk://<domain>/<name>/<replica>
 short:    <name> or <name>/<replica>  # unique short name expands; else error
 ```
+
+Identity URIs stay query-free.
+A closed **store selector** query is allowed on **project** URIs only
+(`yerk://personal/wepy?store=personal-sidecar`; [ADR 029](./decisions/029-catalog-stores.md)).
+Not on bare ids, replica URIs, or subproject URIs.
 
 Default replica distinguisher when omitted (operation policy, not id expand):
 
@@ -264,8 +275,8 @@ Under `$XDG_CONFIG_HOME/yerk` (see ADR 004):
 
 | File | Owns |
 | --- | --- |
-| `config.toml` | Tool/host behavior: `[workspace].style`, optional `[domains]` roots, optional host `[[projects]]` overrides. |
-| `catalog.toml` | Root `tags = […]` vocabulary + portable `[[projects]]` registry (no host paths). |
+| `config.toml` | Tool/host behavior: `[workspace].style`, optional `[domains]` roots, optional host `[[projects]]` overrides, optional `[stores.*]` locator overlays ([ADR 029](./decisions/029-catalog-stores.md)). |
+| `catalog.toml` | Root `tags = […]` vocabulary + portable `[[projects]]` registry (no host paths) + named stores and domain/tag/project bindings ([ADR 029](./decisions/029-catalog-stores.md)). |
 
 Env:
 
@@ -323,12 +334,15 @@ In scope:
 7. **Push/pull design** before any sync CLI (follow-on plan).
 8. **Lifecycle** (ADR 027) — classify via `state update`; prepare/unprepare;
    destroy; composers `project ready` / `replica ready`.
+9. **Stores** ([ADR 029](./decisions/029-catalog-stores.md)) — catalog stores/repositories, domain/tag/project bindings, host overlays.
+   Read-only CLI (`yerk store`, `yerk project store`, `get ?store=`).
 
 Explicitly out of near-term (or blocked):
 
 - Hook runner (direnv/mise/editor adapters), FS watch daemon, port/resource
   tracking, mutagen, bulk domain-tree mapping, monorepo presets, `register`
   mutation UX.
+- rclone/DVC transfer, store hooks, bulk store dispatch, RFC 34 resource catalog.
 - **Shipping `pull`/`push`** before sync semantics are designed.
 - Do not ship unimplemented CLI stubs; add commands when behavior exists.
 

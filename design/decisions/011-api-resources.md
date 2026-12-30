@@ -4,6 +4,8 @@
 
 Accepted (2026-09-28)
 
+Amended (2026-12-28): kinds `Store`, `StoreList`, `StoreResolve` ([029](./029-catalog-stores.md)).
+
 ## Context
 
 Near-term commands load TOML into `internal/config` structs, join layout /
@@ -55,6 +57,11 @@ small; add list wrappers only when a printer or `get` needs them.
 | `ReplicaStatus` | Observed state for one replica (path, presence, typed change/head) |
 | `ProjectStatus` | Project-scoped view (workspace + replica observations; rollups are printer-only) |
 | `LocationIndex` | Bulk path dump: `[]ProjectInfo` + `[]ReplicaInfo` (ADR 025) |
+| `Store` | One catalog store after host overlay ([029](./029-catalog-stores.md)) |
+| `StoreList` | Every named store after overlay |
+| `StoreResolve` | Stores bound to one project, effective locators |
+| `Domain` | Catalog domain vocabulary + domain-owned stores |
+| `Tag` | Catalog tag vocabulary + tag-owned stores |
 
 Load adapters **map into** these types (`config.Project` → `api.Project`,
 status collection → `ReplicaStatus` / later `ProjectStatus`). Commands
@@ -99,3 +106,4 @@ cobra `RunE` beyond flag parse, selection, and print.
 - [domain-and-near-term.md](../domain-and-near-term.md) — Explicit resources; status scopes
 - [004](./004-config-and-catalog-split.md) — config vs catalog files
 - [010](./010-catalog-tag-vocabulary.md) — closed tags on the catalog document
+- [029](./029-catalog-stores.md) — store resources

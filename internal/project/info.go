@@ -71,6 +71,11 @@ func (r Resolver) ProjectInfo(p config.Project) (api.ProjectInfo, error) {
 	}
 	out := api.NewProjectInfo()
 	out.CatalogProject = api.CatalogProjectFromConfig(p)
+	effStores, err := r.Cfg.OverlayStoresFor(r.Cat, p)
+	if err != nil {
+		return api.ProjectInfo{}, fmt.Errorf("%s: stores: %w", p.ID(), err)
+	}
+	out.Stores = api.StoreListFromEffective(effStores).Stores
 	out.Workspace = api.Workspace{
 		Path:      ws,
 		Presence:  classifyWorkspaceDir(ws),

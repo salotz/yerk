@@ -29,7 +29,9 @@ import rfc039 "salotz.info/rfcs/039_schema-versioning:schemas"
 	"ToolConfig" |
 	"Store" |
 	"StoreList" |
-	"StoreResolve"
+	"StoreResolve" |
+	"Domain" |
+	"Tag"
 
 // Shared resource metadata on every resource kind.
 #ResourceMeta: {

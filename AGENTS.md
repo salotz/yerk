@@ -68,7 +68,8 @@ shell activation.
 - Near-term CLI surface (implemented only; no stub commands): `status`,
   `path`/`resolve`, `get`, `lookup`, `project get|lookup`,
   `replica get|lookup|create`, `workspace ensure`, `materialize`, `config`,
-  `context` / `context dir`, `state update`, `catalog`, `envvars`, `version`.
+  `context` / `context dir`, `state update`, `catalog`, `store`,
+  `project store`, `envvars`, `version`.
   `yerk path --all` dumps live workspace+replica paths (`LocationIndex`);
   `yerk lookup` accepts many paths (ADR 025).
   Project args accept bare
@@ -96,6 +97,12 @@ shell activation.
   ADR 018). Further series lives under ephemeral `.agents/plans/<owner>/`
   (do not cite plan-local Q ids in product code). `pull`/`push` only after
   sync semantics ADR.
+  Catalog **stores** / **repositories** (RFC 34): nested on domain/tag/project
+  ([ADR 029](./design/decisions/029-catalog-stores.md)).
+  `yerk store list`; `yerk store get domain:<name>|<project-id> <store>`;
+  `yerk project store list|resolve`; `yerk get 'yerk://…?store='`.
+  Closed catalog `domains = […]` like tags.
+  Do not name store locations “replicas”.
 - **Examples vs host state (ADR 007):** portable samples live under
   `examples/` (e.g. `examples/config.toml`, `examples/catalog.toml`). Do
   **not** put `*.example.toml` at the repo root. Do **not** commit

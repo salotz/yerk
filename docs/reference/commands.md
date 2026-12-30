@@ -55,4 +55,6 @@ a second full flag dump.
 - [ADR 020](../../design/decisions/020-git-adapter-subprocess.md)
 - [ADR 025](../../design/decisions/025-path-index-and-bulk-path.md)
 - [ADR 026](../../design/decisions/026-subproject-identity.md)
+- [ADR 029](../../design/decisions/029-catalog-stores.md)
+- [How to resolve stores](../how-to/resolve-stores.md)
 - [How to dump agent context](../how-to/agent-context.md)

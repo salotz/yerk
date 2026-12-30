@@ -4,6 +4,10 @@
 
 Accepted (2026-09-30)
 
+Amended (2026-12-28): closed store-selector query on **project** URIs only ([029](./029-catalog-stores.md)). Identity URIs stay query-free.
+
+Amended (2026-12-29): opaque kind ids `yerk-domain:<name>` / `yerk-tag:<name>` (short `domain:` / `tag:`). Hierarchical `yerk://` stays project/replica/subproject. Opaque `yerk:` remains rejected.
+
 ## Context
 
 Commands historically addressed catalog rows by **short project name** only
@@ -31,7 +35,8 @@ carry the canonical URI once identity is defined.
 | Canonical URI | `yerk://personal/wumpus`, `yerk://personal/wumpus/main` | Internal currency + machine output |
 
 - No third form such as `yerk:…` (opaque, no `//`).
-- Query strings and fragments are **rejected** in v1.
+- Query strings and fragments are **rejected** on identity URIs.
+  A closed store-selector query (`?store=` / `&repository=`) is allowed on **project** `yerk://` URIs only ([029](./029-catalog-stores.md)).
 - Everything internal expands bare → canonical URI.
 
 ### Grammar
@@ -53,7 +58,9 @@ uri         = "yerk://" bare
   separators other than the structural `/` between domain/project/replica
   and nested subproject segments (ADR 026).
 - `yerk://` is **identity** of project, replica, or subproject. It is not a
-  file locator (no query, fragment, or file-path tail).
+  file locator (no fragment or file-path tail).
+  Store **selectors** may add a closed query on a project URI ([029](./029-catalog-stores.md));
+  printed Project / Replica / Subproject `uri` fields stay query-free.
 
 ### Catalog identity
 
@@ -127,6 +134,7 @@ lookup feature (not defined here).
 
 - [011](./011-api-resources.md) — resource shapes / `yerk/v1alpha1`
 - [004](./004-config-and-catalog-split.md) — catalog file identity fields
+- [029](./029-catalog-stores.md) — store selector query on project URIs
 - [008](./008-domain-roots-and-relative-catalog-paths.md) — prior path join
 - [014](./014-host-local-path-model.md) — host placement; domain remains the **id** namespace
 - [domain-and-near-term.md](../domain-and-near-term.md)
