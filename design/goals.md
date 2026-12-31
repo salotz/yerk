@@ -63,8 +63,9 @@ install root.
 Some LFS remotes should not smudge on every checkout on this host.
 That is `git lfs install --local --skip-smudge` (shared `.git/config`,
 all worktrees), not a file copy into the replica. Operator override is
-still `git lfs pull --include=…`. Host `[[projects]]` knob, not catalog.
-Applied on **replica prepare** (ADR 027).
+still `git lfs pull --include=…`. This is a **hook** consumer on replica
+prepare/unprepare, not a yerk git-config special case or host
+`[[projects]]` knob (ADR 027).
 
 ## MVP (first milestone)
 

@@ -23,7 +23,7 @@ a second full flag dump.
 | `project ensure` | Create project workspace dirs only | project ids, `--all`, `--tag`, or `--domain`; no replica leaf; no git |
 | `project prepare` / `unprepare` / `destroy` | Host-locals on the workspace; teardown | destroy cascades replicas; `--workspace-only` refuses if any remain; `--force` skips VCS confirm (ADR 027) |
 | `replica create` | Idempotent checkout | `replica create <id> [replica]`; already-present ok; worktree auto-bootstraps default replica; `--method clone` independent |
-| `replica prepare` / `unprepare` / `destroy` | Host-locals on a checkout; teardown | LFS skip-smudge on prepare if host flag set; destroy confirms VCS hang-around unless `--force` |
+| `replica prepare` / `unprepare` / `destroy` | Host-locals on a checkout; teardown | destroy confirms VCS hang-around unless `--force` |
 | `project ready` | Story 1 composer | ensure → prepare → create default replica → replica prepare |
 | `replica ready` | Story 2 composer | create (idempotent) → replica prepare |
 | `get` / `project\|replica get` | One-resource info by id | project, replica, or nested subproject (ADR 015/026); `--output json\|yaml\|table` |

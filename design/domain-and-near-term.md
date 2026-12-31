@@ -37,7 +37,7 @@ It speaks PRJX vocabulary; it does not redefine the PRJX spec.
 | **Change status**         | Observed git dirtiness / sync flags for a replica.                                                                                                                                                                            |
 | **Presence status**       | Whether the expected replica path is missing, present, or invalid on disk.                                                                                                                                                    |
 | **Lifecycle**             | Host FSM for a cataloged project (`declared` \| `workspace` \| `prepared` \| `invalid`) and each replica (`absent` \| `present` \| `prepared` \| `invalid`). Orthogonal to change status. Classify via `yerk state update` (ADR 027). |
-| **Local (config)**        | Host-only files installed from the **locals library** into a workspace or replica on **prepare**, plus optional git-config (LFS skip-smudge). Library layout ADR 027. Not a user-facing `yerk locals` command.                 |
+| **Local (config)**        | Host-only files installed from the **locals library** into a workspace or replica on **prepare**. Library layout ADR 027. Not a user-facing `yerk locals` command. Git-config adapters (LFS skip-smudge) are future hooks.                 |
 | **Store**                 | Named application-data collection ([RFC 34](https://standards.salotz.info/rfcs/salotz.034_storage-vocabulary/)): sidecar, DVC CAS. Catalog `[stores.*]`. Not a git replica. [ADR 029](./decisions/029-catalog-stores.md). |
 | **Repository**            | One location of a store (`object-storage` or `share` URL). Host `config.toml` may overlay URL / method / endpoint / remote. Not a yerk replica. |
 
@@ -72,7 +72,7 @@ It speaks PRJX vocabulary; it does not redefine the PRJX spec.
 | Destroy workspace | destroy workspace | `yerk workspace destroy` (cascade replicas; `--workspace-only` refuses if any remain; ADR 027) |
 | Create replica via git | materialize replica | `yerk replica materialize <id> [replica]` \| `--all` \| `--tag` (ADR 027; DWIM worktree if main present) |
 | Session replica spin-out | create replica | `yerk replica create <id> <replica>` (`--method worktree\|clone`; fail-if-exists; ADR 016) |
-| Prepare / unprepare replica | prepare replica | `yerk replica prepare` / `unprepare` (host-locals + optional LFS skip-smudge) |
+| Prepare / unprepare replica | prepare replica | `yerk replica prepare` / `unprepare` (host-locals) |
 | Destroy replica | destroy replica | `yerk replica destroy` (from any replica state) |
 | Happy path (story 1) | project ready | `yerk project ready <id>` — ensure → prepare → create default replica → replica prepare |
 | Happy path (story 2) | replica ready | `yerk replica ready <id> <replica>` — create (idempotent) → replica prepare |
@@ -339,7 +339,7 @@ In scope:
 
 Explicitly out of near-term (or blocked):
 
-- Hook runner (direnv/mise/editor adapters), FS watch daemon, port/resource
+- Hook runner (direnv/mise/editor adapters, Git LFS skip-smudge), FS watch daemon, port/resource
   tracking, mutagen, bulk domain-tree mapping, monorepo presets, `register`
   mutation UX.
 - rclone/DVC transfer, store hooks, bulk store dispatch, RFC 34 resource catalog.

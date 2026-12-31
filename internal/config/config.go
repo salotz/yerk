@@ -101,8 +101,6 @@ type HostProject struct {
 	WorkspaceStyle string `toml:"-"`
 	// Style is the optional ambient style override (string or params; ADR 018).
 	Style StyleSpec `toml:"-"`
-	// LFSSkipSmudge applies git lfs install --local --skip-smudge on replica prepare (ADR 027).
-	LFSSkipSmudge bool `toml:"lfs_skip_smudge,omitempty"`
 	// Stores overlays project-owned catalog stores on this host.
 	Stores map[string]HostStore `toml:"stores,omitempty"`
 }

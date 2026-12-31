@@ -25,7 +25,7 @@
 - [x] Library load (Q8)
 - [x] `workspace prepare` / `unprepare`
 - [x] `replica prepare` / `unprepare`
-- [x] LFS skip-smudge on replica prepare (host flag)
+- [x] ~~LFS skip-smudge on replica prepare (host flag)~~ withdrawn 2026-12-30: files only; LFS is a future hook
 - [x] Tests: copy, missing library, unprepare, tracked-file refuse
 
 ## Phase 4 — Destroy

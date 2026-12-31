@@ -9,6 +9,10 @@ Audience is end users.
 
 ## [Unreleased]
 
+### Breakages
+
+- `[[projects]].lfs_skip_smudge` is gone. Replica prepare/unprepare no longer run `git lfs install --local --skip-smudge`. A leftover key in `config.toml` is ignored. Skip-smudge is a future hook, not a yerk special case ([ADR 027](./design/decisions/027-project-and-replica-lifecycle.md)).
+
 ## [0.3.3] - 2026-12-29
 
 Catalog stores (RFC 34) and a closed domain vocabulary.

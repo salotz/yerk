@@ -203,7 +203,7 @@ func newReplicaPrepareCmd(streams IO) *cobra.Command {
 	var force bool
 	cmd := &cobra.Command{
 		Use:   "prepare <project-id> [replica]",
-		Short: "Install replica host-locals (and LFS skip-smudge if flagged)",
+		Short: "Install replica host-locals",
 		Long: withEnv(`Prepare a present replica from the locals library (ADR 027).
 
 Omitted replica uses catalog default_replica or main.`, "replica prepare"),

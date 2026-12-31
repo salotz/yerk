@@ -401,3 +401,6 @@ our stow links + cascade.
   confirm only; stow links + default `link`; `workspace-dir` only
   for this work; extras/RFC later. VCS protocol idea filed on the
   yerk project board.
+- 2026-12-30 — withdraw LFS skip-smudge from prepare (Q7 host flag).
+  Prepare is files only. LFS is a future hook, not an in-process
+  special case. Durable: ADR 027 amendment.

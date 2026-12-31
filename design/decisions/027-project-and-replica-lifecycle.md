@@ -9,6 +9,10 @@ TTY `yes`); `workspace destroy` cascades replicas by default
 (`--workspace-only` keeps refuse); default locals method is `link`.
 This slice assumes `workspace-dir` placement.
 
+Amended (2026-12-30): replica prepare is **files only**. Git LFS
+skip-smudge is not a host `[[projects]]` flag and is not part of
+classify/prepare/unprepare. It belongs on the future hook surface.
+
 ## Context
 
 Two happy paths:
@@ -84,7 +88,7 @@ Story 1 **does** create the default replica (`absent → present`).
 Replica presence is **not** a project state.
 
 **Skip / classify:** if there is nothing to install (missing library tree,
-empty trees, no LFS flag), classify as already **prepared** once the
+empty trees), classify as already **prepared** once the
 prior state is reached (workspace dir exists → project `prepared`;
 usable checkout → replica `prepared`). Locals **drift** (bytes differ)
 is not a lifecycle state.
@@ -142,9 +146,8 @@ Extend the JSON object; do **not** add a second product root. Sketch:
   or are omitted.
 
 Prepared inference: dest paths for library files **exist** (files or
-symlinks). Byte equality is not required. Replica LFS skip-smudge, when
-the host flag is set and `git-lfs` is on `PATH`, counts as part of
-replica prepare.
+symlinks). Byte equality is not required. Git-config side effects (LFS
+skip-smudge and similar) are **not** part of classify.
 
 ### Commands
 
@@ -233,7 +236,6 @@ method = "link"                               # copy | link; default link
 [[projects]]
 name = "darpa-nodes"
 domain = "examol"
-lfs_skip_smudge = true
 ```
 
 Env (register when implementing): `YERK__HOST`, `YERK__LOCALS_ROOT`,
@@ -249,14 +251,12 @@ source via `linkfarm apply`, [028](./028-locals-use-linkfarm.md));
 install set; do not fail the rest of prepare. Never `git add`.
 
 Workspace prepare requires the workspace directory (ensure first); does
-not mkdir. Replica prepare requires a usable checkout. Replica prepare
-also applies `git lfs install --local --skip-smudge` when the host
-`[[projects]]` flag is set; missing `git-lfs` → **warn**, do not fail
-the file install. LFS is **not** a library file and **not** a catalog
-field.
+not mkdir. Replica prepare requires a usable checkout. Prepare installs
+library files only. Git LFS skip-smudge and other host-tool adapters
+are future **hooks**, not in-process special cases.
 
-Unprepare removes dest files the library maps (untracked only) and
-reverses skip-smudge when yerk applied it. Checkout / workspace dir stay.
+Unprepare removes dest files the library maps (untracked only).
+Checkout / workspace dir stay.
 Replica unprepare of a **missing** path is an error (wrong replica name
 is not a silent no-op).
 
@@ -288,7 +288,7 @@ From **every** state, including invalid and prepared.
 
 - Top-level `yerk update` or revived `yerk ensure`
 - User-facing `yerk locals …`
-- Hook runner, direnv/mise/editor adapters
+- Hook runner, direnv/mise/editor adapters, Git LFS skip-smudge
 - `pull` / `push`
 - Agent derivatives as replicas
 - Templating / secret injection
@@ -323,6 +323,6 @@ From **every** state, including invalid and prepared.
 - [007](./007-examples-and-host-local-data.md) — no host fixtures in-repo
 - [009](./009-workspace-subcommand-and-ensure-scope.md) — ensure mkdir-only
 - [013](./013-placement-policy-and-host-state.md) — state.json / rebind
-- [014](./014-host-local-path-model.md) — host paths; LFS on host rows
+- [014](./014-host-local-path-model.md) — host paths
 - [016](./016-replica-create.md) — create vs materialize
 - [domain-and-near-term.md](../domain-and-near-term.md)

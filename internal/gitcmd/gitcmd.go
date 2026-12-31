@@ -30,9 +30,6 @@ type Runner interface {
 	Probe(ctx context.Context, repoPath string) (ProbeResult, error)
 	IsTracked(ctx context.Context, repoPath, rel string) (bool, error)
 	WorktreeRemove(ctx context.Context, mainRepo, dest string) error
-	InstallLFSSkipSmudge(ctx context.Context, repoPath string) error
-	UninstallLFSSkipSmudge(ctx context.Context, repoPath string) error
-	HasLFSSkipSmudge(ctx context.Context, repoPath string) (bool, error)
 }
 
 // ProbeResult holds change-status flags for one replica.
@@ -358,40 +355,6 @@ func (c *CLI) WorktreeRemove(ctx context.Context, mainRepo, dest string) error {
 	}
 	_, err := c.run(ctx, mainRepo, "worktree", "remove", "--force", "--", dest)
 	return err
-}
-
-func lookPathLFS() error {
-	if _, err := exec.LookPath("git-lfs"); err != nil {
-		return fmt.Errorf("git-lfs not found on PATH")
-	}
-	return nil
-}
-
-// InstallLFSSkipSmudge applies skip-smudge in the repo's local git config.
-func (c *CLI) InstallLFSSkipSmudge(ctx context.Context, repoPath string) error {
-	if err := lookPathLFS(); err != nil {
-		return err
-	}
-	_, err := c.run(ctx, repoPath, "lfs", "install", "--local", "--skip-smudge")
-	return err
-}
-
-// UninstallLFSSkipSmudge restores default local LFS filters.
-func (c *CLI) UninstallLFSSkipSmudge(ctx context.Context, repoPath string) error {
-	if err := lookPathLFS(); err != nil {
-		return err
-	}
-	_, err := c.run(ctx, repoPath, "lfs", "install", "--local")
-	return err
-}
-
-// HasLFSSkipSmudge reports skip-smudge in local filter.lfs.smudge.
-func (c *CLI) HasLFSSkipSmudge(ctx context.Context, repoPath string) (bool, error) {
-	out, err := c.run(ctx, repoPath, "config", "--local", "--get", "filter.lfs.smudge")
-	if err != nil {
-		return false, nil
-	}
-	return strings.Contains(out, "skip"), nil
 }
 
 func parsePorcelain(out string) (dirty, untracked bool, untrackedPaths []string) {

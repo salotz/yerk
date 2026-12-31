@@ -57,18 +57,6 @@ func (f fakeGit) WorktreeRemove(ctx context.Context, mainRepo, dest string) erro
 	return nil
 }
 
-func (f fakeGit) InstallLFSSkipSmudge(ctx context.Context, repoPath string) error {
-	return nil
-}
-
-func (f fakeGit) UninstallLFSSkipSmudge(ctx context.Context, repoPath string) error {
-	return nil
-}
-
-func (f fakeGit) HasLFSSkipSmudge(ctx context.Context, repoPath string) (bool, error) {
-	return false, nil
-}
-
 func hostProjects(root string, pairs ...string) []config.HostProject {
 	var out []config.HostProject
 	for i := 0; i+1 < len(pairs); i += 2 {

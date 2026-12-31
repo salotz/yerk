@@ -115,15 +115,6 @@ func (r Resolver) classifyReplica(ctx context.Context, p config.Project, replica
 	if !ok {
 		return state.ReplicaPresent, nil
 	}
-	if hp, found := r.Cfg.FindHostProject(p.Domain, p.Name); found && hp.LFSSkipSmudge && r.Git != nil {
-		has, err := r.Git.HasLFSSkipSmudge(ctx, path)
-		if err != nil {
-			return "", err
-		}
-		if !has {
-			return state.ReplicaPresent, nil
-		}
-	}
 	return state.ReplicaPrepared, nil
 }
 
@@ -189,7 +180,7 @@ func (r Resolver) UnprepareWorkspace(ctx context.Context, p config.Project) erro
 	return r.writeLifecycle(p)
 }
 
-// PrepareReplica installs replica locals and optional LFS skip-smudge.
+// PrepareReplica installs replica locals.
 func (r Resolver) PrepareReplica(ctx context.Context, p config.Project, replica string, force bool) error {
 	replica = strings.TrimSpace(replica)
 	if replica == "" {
@@ -220,18 +211,13 @@ func (r Resolver) PrepareReplica(ctx context.Context, p config.Project, replica 
 	if err := locals.Install(ctx, path, files, true, locals.Options{Method: method, Force: force, Git: r.Git}); err != nil {
 		return err
 	}
-	if hp, found := r.Cfg.FindHostProject(p.Domain, p.Name); found && hp.LFSSkipSmudge && r.Git != nil {
-		if err := r.Git.InstallLFSSkipSmudge(ctx, path); err != nil {
-			r.warnf("warning: LFS skip-smudge: %v\n", err)
-		}
-	}
 	if err := r.BindOnInit(p); err != nil {
 		return err
 	}
 	return r.writeLifecycle(p)
 }
 
-// UnprepareReplica removes replica locals and reverses skip-smudge when flagged.
+// UnprepareReplica removes replica locals.
 func (r Resolver) UnprepareReplica(ctx context.Context, p config.Project, replica string) error {
 	replica = strings.TrimSpace(replica)
 	if replica == "" {
@@ -254,13 +240,6 @@ func (r Resolver) UnprepareReplica(ctx context.Context, p config.Project, replic
 	}
 	if err := locals.Uninstall(ctx, path, files, true, r.Git); err != nil {
 		return err
-	}
-	if hp, found := r.Cfg.FindHostProject(p.Domain, p.Name); found && hp.LFSSkipSmudge && r.Git != nil {
-		if presence.Classify(path) == presence.Present {
-			if err := r.Git.UninstallLFSSkipSmudge(ctx, path); err != nil {
-				r.warnf("warning: LFS unprepare: %v\n", err)
-			}
-		}
 	}
 	return r.writeLifecycle(p)
 }

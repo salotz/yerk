@@ -151,12 +151,10 @@ Authoring store. Configurable root; default
 ```
 
 No manifest. Relative path is dest. Missing tree = success, write
-nothing. LFS skip-smudge is a host `[[projects]]` flag, not a library
-file. This host may set `[locals] root` to bimker; yerk does not
+nothing. This host may set `[locals] root` to bimker; yerk does not
 hardcode bimker.
 
-Unprepare removes files prepare wrote (and reverses skip-smudge if
-this plan owns that).
+Unprepare removes files prepare wrote.
 
 ---
 
