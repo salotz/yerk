@@ -18,6 +18,8 @@ func TestToolNamesComplete(t *testing.T) {
 		"YERK__LOCALS_ROOT",
 		"YERK__LOCALS_METHOD",
 		"YERK__WORKSPACE_STYLE",
+		"YERK__DATA_DIR",
+		"YERK__HOOKS",
 	}
 	got := envvars.NamesTool()
 	if len(got) != len(want) {

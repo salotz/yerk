@@ -21,9 +21,9 @@ a second full flag dump.
 | `status` | Project or replica presence + change | multi-project: overall rollup; one project: all live replicas; one replica: single row; `--tag` / `--domain`; `--presence-only`; `--network`; `--output json\|yaml\|table` |
 | `path` / `resolve` | Print workspace path, or replica path when distinguisher given | `path <id>` → workspace; `path <id> <replica>` or `id/replica` → checkout |
 | `project ensure` | Create project workspace dirs only | project ids, `--all`, `--tag`, or `--domain`; no replica leaf; no git |
-| `project prepare` / `unprepare` / `destroy` | Host-locals on the workspace; teardown | destroy cascades replicas; `--workspace-only` refuses if any remain; `--force` skips VCS confirm (ADR 027) |
+| `project prepare` / `unprepare` / `destroy` | Host-locals on the workspace; teardown | destroy cascades replicas; `--workspace-only` refuses if any remain; `--force` skips VCS confirm (ADR 027); `--no-hooks` skips jobs (ADR 030) |
 | `replica create` | Idempotent checkout | `replica create <id> [replica]`; already-present ok; worktree auto-bootstraps default replica; `--method clone` independent |
-| `replica prepare` / `unprepare` / `destroy` | Host-locals on a checkout; teardown | destroy confirms VCS hang-around unless `--force` |
+| `replica prepare` / `unprepare` / `destroy` | Host-locals on a checkout; teardown | destroy confirms VCS hang-around unless `--force`; `--no-hooks` skips jobs (ADR 030) |
 | `project ready` | Story 1 composer | ensure → prepare → create default replica → replica prepare |
 | `replica ready` | Story 2 composer | create (idempotent) → replica prepare |
 | `get` / `project\|replica get` | One-resource info by id | project, replica, or nested subproject (ADR 015/026); `--output json\|yaml\|table` |
@@ -41,6 +41,7 @@ a second full flag dump.
 - [How to get project info](../how-to/get-project-info.md)
 - [How to materialize a replica](../how-to/materialize-a-replica.md)
 - [How to create a replica](../how-to/create-a-replica.md)
+- [Lifecycle hooks](../how-to/lifecycle-hooks.md)
 - [Identifiers](../explanation/identifiers.md)
 - [Catalog reference](./catalog.md)
 - [ADR 005](../../design/decisions/005-cli-help-and-envvars.md)

@@ -65,7 +65,8 @@ That is `git lfs install --local --skip-smudge` (shared `.git/config`,
 all worktrees), not a file copy into the replica. Operator override is
 still `git lfs pull --include=…`. This is a **hook** consumer on replica
 prepare/unprepare, not a yerk git-config special case or host
-`[[projects]]` knob (ADR 027).
+`[[projects]]` knob ([ADR 027](./decisions/027-project-and-replica-lifecycle.md),
+[ADR 030](./decisions/030-lifecycle-hooks.md)). Not a yerk builtin.
 
 ## MVP (first milestone)
 

@@ -213,3 +213,52 @@ default_replica = "main"
 		t.Fatalf("workspace still exists")
 	}
 }
+
+func TestProjectPrepareRunsHook(t *testing.T) {
+	dir := t.TempDir()
+	devel := filepath.Join(dir, "devel")
+	writeHostConfig(t, dir, `[workspace]
+style = "workspace-dir"
+
+[locals]
+method = "copy"
+
+[domains]
+personal = "`+devel+`"
+
+[hooks]
+enable = ["mark"]
+
+[[hooks.jobs]]
+id = "mark"
+on = ["project.prepare.post"]
+run = ["touch", "`+filepath.Join(devel, "alpha", "hooked")+`"]
+`, `
+[[projects]]
+name = "alpha"
+domain = "personal"
+remote = "git@example.com:x/alpha.git"
+default_replica = "main"
+`)
+	setYerkHostEnv(t, dir)
+	var out bytes.Buffer
+	streams := cli.IO{Out: &out, Err: &out}
+	if err := cli.Execute(context.Background(), streams, []string{"project", "ensure", "alpha"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := cli.Execute(context.Background(), streams, []string{"project", "prepare", "alpha"}); err != nil {
+		t.Fatalf("prepare: %v\n%s", err, out.String())
+	}
+	if _, err := os.Stat(filepath.Join(devel, "alpha", "hooked")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(devel, "alpha", "hooked")); err != nil {
+		t.Fatal(err)
+	}
+	if err := cli.Execute(context.Background(), streams, []string{"project", "prepare", "--no-hooks", "alpha"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(devel, "alpha", "hooked")); !os.IsNotExist(err) {
+		t.Fatal("expected --no-hooks to skip")
+	}
+}

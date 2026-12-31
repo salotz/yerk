@@ -14,6 +14,10 @@ default is `${YERK__CONFIG_DIR}/projects` (else
 Amended (2026-12-10): default `[locals].method` / `YERK__LOCALS_METHOD`
 is **link** (absolute symlink). `copy` remains opt-in.
 
+Amended (2026-12-31): [ADR 030](./030-lifecycle-hooks.md) adds
+`$XDG_DATA_HOME/yerk` (`YERK__DATA_DIR`) for installed hook scripts, and
+`YERK__HOOKS=0` to disable jobs.
+
 ## Context
 
 The tool needs a host-global catalog (many projects) separate from any one

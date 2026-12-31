@@ -1,20 +1,31 @@
 # yerk
 
-Host multi-project manager for humans, agents, and harnesses.
+Yerk is a tool for managing the whole **project lifecycle**.
 
-`yerk` keeps a **catalog** of projects, materializes **replicas** into a
-**workspace** layout, resolves paths, and reports **presence** and git
-**change** status. A replica is a checkout of a project (clone or worktree).
+## Goal
 
-Written in Go as a single portable binary.
+The overall goal is to provide a coherent solution to a few inter-related problems:
 
-On `PATH`:
+1. Naming, referencing, and organizing projects in a manner separate from where the code actually lives
+2. How to organize projects on your development host
+3. How to organize and automate boilerplate when spawning "replicas" of your project for parallel work (like git worktrees)
+4. How to keep your personal preferences and configuration out of the pristine VCS record
 
-- `git` (always)
-- [`linkfarm`](https://github.com/salotz/linkfarm) when `[locals].method` is `link` (the default).
-  `copy` does not need it.
+Maybe you call this "projectology" or just being organized. Yerk simply intends to make this simpler in a not-so-opinionated but useful manner.
 
-`yerk replica prepare` / `project prepare` fail if `linkfarm` is missing and method is `link`.
+The thesis behind designing this system is that with agentic coding (and even before) multitasking across multiple different projects has a high cost due to the mechanical needs of context switching projects.
+As AI agents become more autonomous operators are faced with multitasking across many more things than previous and ultimately bottlenecks work.
+yerk aims to then automate a lot of the toil required of operators when working on multiple projects and that isn't always easy to explain to agents.
+Yerk as a tool is powerful in the hands of agents because it provides context and tools to understand vague requests and guides it to generate structures familiar to the operator, rather than reinventing new patterns every time.
+
+The combination of features might seem a bit strange but they work very well together and provide the basis for simplifying a ton of other ergonomic problems when working on many different projects.
+
+## Brief
+
+`yerk` keeps a **catalog** of **projects**, materializes **replicas** into a **workspace** layout, resolves paths, and reports **presence** and git **change** status.
+
+Each of the transitions in the lifecycle has features for layering in host-local configuration (i.e. config files in your `.gitignore`) directly and for firing hooks.
+Hooks are useful, for example, to run `mise trust` after creating a new replica (i.e. worktree).
 
 ## Declarations
 
@@ -37,6 +48,8 @@ Project declarations per
 ```sh
 mise install && mise run build   # → .local/bin/yerk
 ```
+
+On `PATH`: `git` always, and [`linkfarm`](https://github.com/salotz/linkfarm) when `[locals].method` is `link` (the default). `copy` does not need it.
 
 ### With mise (packslip backend)
 
@@ -63,10 +76,10 @@ Notable changes: [CHANGELOG.md](./CHANGELOG.md).
 
 Two files under `~/.config/yerk` (or `$XDG_CONFIG_HOME/yerk`):
 
-| File           | Role                                                   |
-|----------------|--------------------------------------------------------|
-| `config.toml`  | Host placement: workspace style, domain roots          |
-| `catalog.toml` | Portable project registry (name, domain, remote, tags) |
+| File           | Role                                                               |
+|----------------|--------------------------------------------------------------------|
+| `config.toml`  | Host placement, locals library, lifecycle hook jobs (this machine) |
+| `catalog.toml` | Portable project registry (name, domain, remote, tags)             |
 
 Override paths with `YERK__CONFIG_DIR`, `YERK__CONFIG`, or `YERK__CATALOG`.
 
@@ -79,6 +92,19 @@ style = "workspace-dir"
 
 [domains]
 personal = "~/personal"
+
+# Optional. Default library is ${YERK__CONFIG_DIR}/projects
+# [locals]
+# method = "link"   # or "copy"
+
+# Optional. Declared jobs do not run until enabled.
+# [hooks]
+# enable = ["mise-trust"]
+#
+# [[hooks.jobs]]
+# id = "mise-trust"
+# on = ["replica.prepare.post"]
+# run = ["mise", "trust"]
 ```
 
 With `workspace-dir`, each project’s workspace defaults to
@@ -108,17 +134,27 @@ the host config owns placement.
 
 ## Use
 
-### 1. Materialize the main replica
+### 1. Ready a project
 
 ```sh
-yerk materialize yerk
-# or: yerk materialize personal/yerk
-# or: yerk materialize personal/yerk/main
-# or: yerk materialize yerk://personal/yerk/main
+yerk project ready yerk
+# or: yerk project ready personal/yerk
+# or: yerk project ready yerk://personal/yerk
+cd "$(yerk path yerk main)"
 ```
 
-Clones the default replica (usually `main`) into the workspace layout.
-Already-present checkouts are left alone.
+Walks **ensure** (workspace dir) → **project prepare** (host-local files) →
+**replica create** (clone the default replica) → **replica prepare**.
+Already-present checkouts are left alone; prepare and hooks are idempotent.
+
+Atoms if you want the steps by hand:
+
+```sh
+yerk project ensure yerk
+yerk project prepare yerk
+yerk replica create yerk
+yerk replica prepare yerk main
+```
 
 ### 2. Status across projects
 
@@ -141,15 +177,17 @@ yerk path --all --output json
 ### 3. Create a session replica (worktree)
 
 ```sh
-yerk replica create yerk feature-x
+yerk replica ready yerk feature-x
+cd "$(yerk path yerk feature-x)"
 ```
 
-Default method is `git worktree` from the main replica (materialize main
-first). Prints the absolute path of the new checkout.
+`replica ready` is create (idempotent) then replica prepare. Default create
+method is `git worktree` from the main replica (ready or create `main` first).
+`--method clone` makes an independent clone.
 
 ```sh
-cd "$(yerk path yerk feature-x)"
-# work on the branch…
+yerk replica create yerk feature-x
+yerk replica prepare yerk feature-x
 ```
 
 ### 4. Change status on a replica
@@ -203,9 +241,10 @@ Mutating commands take **one** selector: project names, `--all`, a single
 
 ```sh
 yerk status
-# clones all default replicas
-yerk materialize --all
+yerk project ensure --all
 ```
+
+`project ready` / `replica create` are one project (or replica) at a time.
 
 #### One domain
 
@@ -213,8 +252,7 @@ yerk materialize --all
 
 ```sh
 yerk status --domain personal
-yerk materialize --domain personal
-yerk workspace ensure --domain personal
+yerk project ensure --domain personal
 ```
 
 #### Tags
@@ -224,16 +262,64 @@ vocabulary). For several tags, run once per tag (or name the projects):
 
 ```sh
 yerk status --tag devel
-yerk materialize --tag devel
-
-yerk status --tag work
-yerk materialize --tag infra
+yerk project ensure --tag devel
 ```
 
 Combine tags in the catalog on each project (`tags = ["devel", "go"]`), then
 pick the tag that defines the set you want to operate on.
 
-### 6. Project introspection
+### 6. Host-locals and hooks
+
+**Locals** plant host-only files into the workspace or replica on prepare
+(default: symlink via `linkfarm`). Library layout is
+`<locals.root>/<domain>/<name>/{workspace,replica,hosts/<host>/…}/`.
+Missing library is success.
+
+**Hooks** run processes on lifecycle atoms. Declare jobs, then opt in.
+cwd is the workspace (`project.*`) or replica (`replica.*`).
+
+```toml
+# ~/.config/yerk/config.toml
+[hooks]
+enable = ["mise-trust"]          # every project on this host; omit = nobody
+
+[[hooks.jobs]]
+id = "mise-trust"
+on = ["replica.prepare.post"]
+run = ["mise", "trust"]
+
+[[hooks.jobs]]
+id = "direnv-allow"
+on = ["replica.prepare.post"]
+run = ["direnv", "allow"]
+
+[domain.examol]
+hooks = ["direnv-allow"]         # all examol projects
+
+[[projects]]
+name = "rfcs"
+domain = "personal"
+hooks = ["direnv-allow"]         # one project
+```
+
+```sh
+yerk replica prepare yerk feature-x
+yerk replica prepare --no-hooks yerk feature-x
+# YERK__HOOKS=0 skips jobs for the process
+```
+
+Teardown:
+
+```sh
+yerk replica unprepare yerk feature-x
+yerk replica destroy yerk feature-x
+yerk project destroy yerk
+```
+
+See [How to run lifecycle hooks](./docs/how-to/lifecycle-hooks.md) and
+[How to ready a project](./docs/how-to/ready-a-project.md).
+
+### 7. Project introspection
 
 `yerk` also provides utilities for introspection on projects.
 

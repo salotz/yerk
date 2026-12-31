@@ -111,7 +111,34 @@ default = { resolution = "Unset: use [workspace].style from tool config; if that
 values = ["workspace-dir", "project-dir"]
 groups = ["workspace", "primary"]
 
+[env.vars.YERK__DATA_DIR]
+description = "Directory for installed hook scripts (ADR 030)."
+long_description = """
+Default layout: hooks/<id> under this directory.
+Unqualified use searches ${YERK__CONFIG_DIR}/hooks then this tree.
+"""
+type = "string"
+policy = "warn"
+default = { resolution = "Uses ${XDG_DATA_HOME}/yerk when XDG_DATA_HOME is set; otherwise ~/.local/share/yerk." }
+groups = ["hooks", "primary"]
+
+[env.vars.YERK__HOOKS]
+description = "Set to 0 to skip lifecycle hook jobs."
+long_description = "Same as --no-hooks on mutate commands (ADR 030)."
+type = "string"
+policy = "warn"
+default = { resolution = "Unset: hooks enabled." }
+groups = ["hooks", "primary"]
+
 # --- platform (external; used when resolving defaults or invoking git) ---
+
+[env.vars.XDG_DATA_HOME]
+description = "XDG base directory for user data; yerk appends /yerk when YERK__DATA_DIR is unset."
+external = true
+type = "string"
+policy = "warn"
+default = { resolution = "Platform / XDG Base Directory default when unset (commonly ~/.local/share)." }
+groups = ["platform", "hooks"]
 
 [env.vars.XDG_CONFIG_HOME]
 description = "XDG base directory for user config; yerk appends /yerk when YERK__CONFIG_DIR is unset."

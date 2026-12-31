@@ -37,3 +37,30 @@ personal = "~/tree/personal/devel"
 # method = "file"
 # url = "~/.local/store/personal-private"
 
+# Lifecycle jobs (ADR 030). Host-only. Declared jobs do not run until
+# enabled: [hooks].enable, [domain.<name>].hooks, and/or [[projects]].hooks.
+# Scripts for `use` live in ${YERK__CONFIG_DIR}/hooks/<id> or
+# ${YERK__DATA_DIR}/hooks/<id> (default ~/.local/share/yerk/hooks/<id>).
+# No builtins. Presence of a script does not run it.
+# [hooks]
+# timeout = "60s"
+# enable = ["direnv"]
+#
+# [[hooks.jobs]]
+# id = "direnv"
+# on = ["replica.prepare.post"]
+# run = ["direnv", "allow"]
+#
+# [[hooks.jobs]]
+# id = "example-script"
+# on = ["replica.prepare.post"]
+# use = "example-prepare"
+#
+# [domain.examol]
+# hooks = ["example-script"]
+#
+# [[projects]]
+# name = "thing"
+# domain = "personal"
+# hooks = ["direnv"]
+

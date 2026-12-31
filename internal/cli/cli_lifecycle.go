@@ -45,7 +45,7 @@ Prints the default replica path on stdout.`, "project ready"),
 			if ref.IsReplica() {
 				return errors.New("project ready: pass a project id (no replica segment); use yerk replica ready for a named replica")
 			}
-			path, err := res.ReadyProject(cmd.Context(), p, force)
+			path, err := res.ReadyProject(ctxNoHooks(cmd), p, force)
 			if err != nil {
 				return err
 			}
@@ -79,7 +79,7 @@ Prints the replica path on stdout.`, "replica ready"),
 			if err != nil {
 				return err
 			}
-			path, err := res.ReadyReplica(cmd.Context(), p, replica, force)
+			path, err := res.ReadyReplica(ctxNoHooks(cmd), p, replica, force)
 			if err != nil {
 				return err
 			}
@@ -113,7 +113,7 @@ Does not mkdir; run project ensure first. Missing library is success.`, "project
 			if ref.IsReplica() {
 				return errors.New("project prepare: pass a project id (no replica segment)")
 			}
-			if err := res.PrepareWorkspace(cmd.Context(), p, force); err != nil {
+			if err := res.PrepareWorkspace(ctxNoHooks(cmd), p, force); err != nil {
 				return err
 			}
 			path, err := res.WorkspacePath(p)
@@ -146,7 +146,7 @@ func newProjectUnprepareCmd(streams IO) *cobra.Command {
 			if ref.IsReplica() {
 				return errors.New("project unprepare: pass a project id (no replica segment)")
 			}
-			if err := res.UnprepareWorkspace(cmd.Context(), p); err != nil {
+			if err := res.UnprepareWorkspace(ctxNoHooks(cmd), p); err != nil {
 				return err
 			}
 			fmt.Fprintf(streams.Out, "unprepared project %s\n", p.ID())
@@ -187,7 +187,7 @@ No TTY: fail closed unless --force.`, "project destroy"),
 				WorkspaceOnly: workspaceOnly,
 				Confirm:       confirmDestroy(streams, force),
 			}
-			if err := res.DestroyWorkspace(cmd.Context(), p, opts); err != nil {
+			if err := res.DestroyWorkspace(ctxNoHooks(cmd), p, opts); err != nil {
 				return err
 			}
 			fmt.Fprintf(streams.Out, "destroyed project %s\n", p.ID())
@@ -217,7 +217,7 @@ Omitted replica uses catalog default_replica or main.`, "replica prepare"),
 			if err != nil {
 				return err
 			}
-			if err := res.PrepareReplica(cmd.Context(), p, replica, force); err != nil {
+			if err := res.PrepareReplica(ctxNoHooks(cmd), p, replica, force); err != nil {
 				return err
 			}
 			fmt.Fprintf(streams.Out, "prepared replica %s %s\n", p.ID(), dash(replica))
@@ -245,7 +245,7 @@ Errors if the replica path is missing (wrong replica name is not a no-op).`, "re
 			if err != nil {
 				return err
 			}
-			if err := res.UnprepareReplica(cmd.Context(), p, replica); err != nil {
+			if err := res.UnprepareReplica(ctxNoHooks(cmd), p, replica); err != nil {
 				return err
 			}
 			fmt.Fprintf(streams.Out, "unprepared replica %s %s\n", p.ID(), dash(replica))
@@ -281,7 +281,7 @@ closed unless --force.`, "replica destroy"),
 				Force:   force,
 				Confirm: confirmDestroy(streams, force),
 			}
-			if err := res.DestroyReplica(cmd.Context(), p, replica, opts); err != nil {
+			if err := res.DestroyReplica(ctxNoHooks(cmd), p, replica, opts); err != nil {
 				return err
 			}
 			fmt.Fprintf(streams.Out, "destroyed replica %s %s\n", p.ID(), replica)

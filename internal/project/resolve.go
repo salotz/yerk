@@ -198,15 +198,34 @@ func (r Resolver) CreateReplica(ctx context.Context, p config.Project, replica s
 		return CreateReplicaResult{}, err
 	}
 
-	switch presence.Classify(dest) {
-	case presence.Present:
+	if presence.Classify(dest) == presence.Invalid {
+		return CreateReplicaResult{}, fmt.Errorf("replica path exists but is not a usable git checkout: %s", dest)
+	}
+	from, err := r.classifyReplica(ctx, p, replica)
+	if err != nil {
+		return CreateReplicaResult{}, err
+	}
+	if err := r.runLifecycleHooks(ctx, "replica.create.pre", p, replica, dest, from, state.ReplicaPresent); err != nil {
+		return CreateReplicaResult{}, err
+	}
+
+	result, err := r.createReplicaAtom(ctx, p, replica, dest, method, opts)
+	if err != nil {
+		return CreateReplicaResult{}, err
+	}
+	if err := r.runLifecycleHooks(ctx, "replica.create.post", p, replica, dest, from, state.ReplicaPresent); err != nil {
+		return result, err
+	}
+	return result, nil
+}
+
+func (r Resolver) createReplicaAtom(ctx context.Context, p config.Project, replica, dest, method string, opts CreateReplicaOptions) (CreateReplicaResult, error) {
+	if presence.Classify(dest) == presence.Present {
 		if err := r.BindOnInit(p); err != nil {
 			return CreateReplicaResult{}, fmt.Errorf("bind state: %w", err)
 		}
 		_ = r.writeLifecycle(p)
 		return CreateReplicaResult{Path: dest, Replica: replica, AlreadyPresent: true}, nil
-	case presence.Invalid:
-		return CreateReplicaResult{}, fmt.Errorf("replica path exists but is not a usable git checkout: %s", dest)
 	}
 
 	mainName := strings.TrimSpace(p.DefaultReplica)

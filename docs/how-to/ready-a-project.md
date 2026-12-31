@@ -55,4 +55,5 @@ pass `--force`.
 ## See also
 
 - [ADR 027](../../design/decisions/027-project-and-replica-lifecycle.md)
+- [Lifecycle hooks](./lifecycle-hooks.md)
 - [Create a replica](./create-a-replica.md)

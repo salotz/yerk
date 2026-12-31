@@ -9,6 +9,14 @@ Audience is end users.
 
 ## [Unreleased]
 
+## [0.4.4] - 2026-12-31
+
+Lifecycle hook jobs on project and replica atoms.
+
+### Improvements
+
+- Lifecycle hook jobs in host `config.toml`: declare `[[hooks.jobs]]` (`run` PATH argv or `use` a script under config/data `hooks/`), then opt in with `[hooks].enable`, `[domain.<name>].hooks`, and/or `[[projects]].hooks`. Events are `<part>.<atom>.pre|post`. `--no-hooks` / `YERK__HOOKS=0` skips them ([ADR 030](./design/decisions/030-lifecycle-hooks.md)).
+
 ## [0.4.3] - 2026-12-30
 
 Replica prepare no longer applies Git LFS skip-smudge.
@@ -104,7 +112,8 @@ First tagged release.
 - `--output json|yaml|table` on `get`, `lookup`, `status`, `context`, and `config resolve`.
 - GitHub Release plus packslip-signed linux/x64 archive.
 
-[Unreleased]: https://github.com/salotz/yerk/compare/v0.4.3...HEAD
+[Unreleased]: https://github.com/salotz/yerk/compare/v0.4.4...HEAD
+[0.4.4]: https://github.com/salotz/yerk/compare/v0.4.3...v0.4.4
 [0.4.3]: https://github.com/salotz/yerk/compare/v0.3.3...v0.4.3
 [0.3.3]: https://github.com/salotz/yerk/compare/v0.2.3...v0.3.3
 [0.2.3]: https://github.com/salotz/yerk/compare/v0.2.2...v0.2.3

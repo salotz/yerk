@@ -131,6 +131,34 @@ func (r Resolver) RefreshLifecycle(p config.Project) error {
 	return r.writeLifecycle(p)
 }
 
+// EnsureWorkspace creates the project workspace directory (mkdir).
+func (r Resolver) EnsureWorkspace(ctx context.Context, p config.Project) (string, error) {
+	ws, err := r.WorkspacePath(p)
+	if err != nil {
+		return "", err
+	}
+	from, err := r.classifyProject(ws, p)
+	if err != nil {
+		return "", err
+	}
+	if err := r.runLifecycleHooks(ctx, "project.ensure.pre", p, "", ws, from, state.ProjectWorkspace); err != nil {
+		return "", err
+	}
+	if err := workspace.EnsureDir(ws); err != nil {
+		return "", err
+	}
+	if err := r.BindOnInit(p); err != nil {
+		return "", err
+	}
+	if err := r.writeLifecycle(p); err != nil {
+		return "", err
+	}
+	if err := r.runLifecycleHooks(ctx, "project.ensure.post", p, "", ws, from, state.ProjectWorkspace); err != nil {
+		return "", err
+	}
+	return ws, nil
+}
+
 // PrepareWorkspace installs workspace locals. Workspace dir must exist.
 func (r Resolver) PrepareWorkspace(ctx context.Context, p config.Project, force bool) error {
 	ws, err := r.WorkspacePath(p)
@@ -147,6 +175,13 @@ func (r Resolver) PrepareWorkspace(ctx context.Context, p config.Project, force 
 	if !fi.IsDir() {
 		return fmt.Errorf("workspace path is not a directory: %s", ws)
 	}
+	from, err := r.classifyProject(ws, p)
+	if err != nil {
+		return err
+	}
+	if err := r.runLifecycleHooks(ctx, "project.prepare.pre", p, "", ws, from, state.ProjectPrepared); err != nil {
+		return err
+	}
 	files, err := locals.Collect(r.Cfg, p.Domain, p.Name, "workspace")
 	if err != nil {
 		return err
@@ -161,13 +196,23 @@ func (r Resolver) PrepareWorkspace(ctx context.Context, p config.Project, force 
 	if err := r.BindOnInit(p); err != nil {
 		return err
 	}
-	return r.writeLifecycle(p)
+	if err := r.writeLifecycle(p); err != nil {
+		return err
+	}
+	return r.runLifecycleHooks(ctx, "project.prepare.post", p, "", ws, from, state.ProjectPrepared)
 }
 
 // UnprepareWorkspace removes workspace locals.
 func (r Resolver) UnprepareWorkspace(ctx context.Context, p config.Project) error {
 	ws, err := r.WorkspacePath(p)
 	if err != nil {
+		return err
+	}
+	from, err := r.classifyProject(ws, p)
+	if err != nil {
+		return err
+	}
+	if err := r.runLifecycleHooks(ctx, "project.unprepare.pre", p, "", ws, from, state.ProjectWorkspace); err != nil {
 		return err
 	}
 	files, err := locals.Collect(r.Cfg, p.Domain, p.Name, "workspace")
@@ -177,7 +222,10 @@ func (r Resolver) UnprepareWorkspace(ctx context.Context, p config.Project) erro
 	if err := locals.Uninstall(ctx, ws, files, false, nil); err != nil {
 		return err
 	}
-	return r.writeLifecycle(p)
+	if err := r.writeLifecycle(p); err != nil {
+		return err
+	}
+	return r.runLifecycleHooks(ctx, "project.unprepare.post", p, "", ws, from, state.ProjectWorkspace)
 }
 
 // PrepareReplica installs replica locals.
@@ -200,6 +248,13 @@ func (r Resolver) PrepareReplica(ctx context.Context, p config.Project, replica 
 	case presence.Invalid:
 		return fmt.Errorf("replica path exists but is not a usable git checkout: %s", path)
 	}
+	from, err := r.classifyReplica(ctx, p, replica)
+	if err != nil {
+		return err
+	}
+	if err := r.runLifecycleHooks(ctx, "replica.prepare.pre", p, replica, path, from, state.ReplicaPrepared); err != nil {
+		return err
+	}
 	files, err := locals.Collect(r.Cfg, p.Domain, p.Name, "replica")
 	if err != nil {
 		return err
@@ -214,7 +269,10 @@ func (r Resolver) PrepareReplica(ctx context.Context, p config.Project, replica 
 	if err := r.BindOnInit(p); err != nil {
 		return err
 	}
-	return r.writeLifecycle(p)
+	if err := r.writeLifecycle(p); err != nil {
+		return err
+	}
+	return r.runLifecycleHooks(ctx, "replica.prepare.post", p, replica, path, from, state.ReplicaPrepared)
 }
 
 // UnprepareReplica removes replica locals.
@@ -234,6 +292,13 @@ func (r Resolver) UnprepareReplica(ctx context.Context, p config.Project, replic
 	if presence.Classify(path) == presence.Missing {
 		return fmt.Errorf("replica %q is missing at %s; nothing to unprepare", replica, path)
 	}
+	from, err := r.classifyReplica(ctx, p, replica)
+	if err != nil {
+		return err
+	}
+	if err := r.runLifecycleHooks(ctx, "replica.unprepare.pre", p, replica, path, from, state.ReplicaPresent); err != nil {
+		return err
+	}
 	files, err := locals.Collect(r.Cfg, p.Domain, p.Name, "replica")
 	if err != nil {
 		return err
@@ -241,7 +306,10 @@ func (r Resolver) UnprepareReplica(ctx context.Context, p config.Project, replic
 	if err := locals.Uninstall(ctx, path, files, true, r.Git); err != nil {
 		return err
 	}
-	return r.writeLifecycle(p)
+	if err := r.writeLifecycle(p); err != nil {
+		return err
+	}
+	return r.runLifecycleHooks(ctx, "replica.unprepare.post", p, replica, path, from, state.ReplicaPresent)
 }
 
 // DestroyOptions controls replica/workspace teardown.
@@ -295,6 +363,14 @@ func (r Resolver) DestroyReplica(ctx context.Context, p config.Project, replica 
 		return err
 	}
 
+	from, err := r.classifyReplica(ctx, p, replica)
+	if err != nil {
+		return err
+	}
+	if err := r.runLifecycleHooks(ctx, "replica.destroy.pre", p, replica, path, from, state.ReplicaAbsent); err != nil {
+		return err
+	}
+
 	mainPath, err := r.ReplicaPath(p, mainName)
 	if err != nil {
 		return err
@@ -308,7 +384,10 @@ func (r Resolver) DestroyReplica(ctx context.Context, p config.Project, replica 
 			return fmt.Errorf("destroy replica %s: %w", path, err)
 		}
 	}
-	return r.writeLifecycle(p)
+	if err := r.writeLifecycle(p); err != nil {
+		return err
+	}
+	return r.runLifecycleHooks(ctx, "replica.destroy.post", p, replica, path, from, state.ReplicaAbsent)
 }
 
 func (r Resolver) confirmReplicaDestroy(ctx context.Context, p config.Project, replica, path string, opts DestroyOptions) error {
@@ -495,10 +574,20 @@ func (r Resolver) DestroyWorkspace(ctx context.Context, p config.Project, opts D
 		}
 		return err
 	}
+	from, err := r.classifyProject(ws, p)
+	if err != nil {
+		return err
+	}
+	if err := r.runLifecycleHooks(ctx, "project.destroy.pre", p, "", ws, from, state.ProjectDeclared); err != nil {
+		return err
+	}
 	if err := os.RemoveAll(ws); err != nil {
 		return fmt.Errorf("destroy workspace %s: %w", ws, err)
 	}
-	return r.writeLifecycle(p)
+	if err := r.writeLifecycle(p); err != nil {
+		return err
+	}
+	return r.runLifecycleHooks(ctx, "project.destroy.post", p, "", ws, from, state.ProjectDeclared)
 }
 
 func isLinkedWorktree(path string) bool {
@@ -511,14 +600,7 @@ func isLinkedWorktree(path string) bool {
 
 // ReadyProject walks ensure → project prepare → create default replica → replica prepare.
 func (r Resolver) ReadyProject(ctx context.Context, p config.Project, force bool) (string, error) {
-	ws, err := r.WorkspacePath(p)
-	if err != nil {
-		return "", err
-	}
-	if err := workspace.EnsureDir(ws); err != nil {
-		return "", err
-	}
-	if err := r.BindOnInit(p); err != nil {
+	if _, err := r.EnsureWorkspace(ctx, p); err != nil {
 		return "", err
 	}
 	if err := r.PrepareWorkspace(ctx, p, force); err != nil {

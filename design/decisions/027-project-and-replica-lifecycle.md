@@ -11,7 +11,10 @@ This slice assumes `workspace-dir` placement.
 
 Amended (2026-12-30): replica prepare is **files only**. Git LFS
 skip-smudge is not a host `[[projects]]` flag and is not part of
-classify/prepare/unprepare. It belongs on the future hook surface.
+classify/prepare/unprepare. It belongs on the hook surface.
+
+Amended (2026-12-31): hook runner is [ADR 030](./030-lifecycle-hooks.md)
+(hybrid jobs in host config; no builtins in v1).
 
 ## Context
 
@@ -28,7 +31,8 @@ observed state and intended transitions must be separate: **classify**
 from disk into state files; **mutators** walk edges.
 
 This ADR freezes the machines, commands, classify job, host-local
-**prepare**, and materialize nesting. It does not ship a hook runner.
+**prepare**, and materialize nesting. The hook runner is
+[ADR 030](./030-lifecycle-hooks.md).
 
 ## Decision
 
@@ -96,10 +100,9 @@ is not a lifecycle state.
 **Invalid:** observed junk. No mutator except **destroy**. Operator
 fixes the path, then `yerk state update`. Composers **stop** on invalid.
 
-**Hooks** are user-defined scripts on transitions, not states. Going to
-prepared is **preparing**. Document pre/post points on ensure, prepare,
-unprepare, materialize, create, destroy. **Do not** ship a hook runner
-in the first implement.
+**Hooks** are jobs on transitions, not states. Going to prepared is
+**preparing**. Pre/post points and the runner are
+[ADR 030](./030-lifecycle-hooks.md).
 
 ### Classify (`yerk state update`)
 
@@ -253,7 +256,8 @@ install set; do not fail the rest of prepare. Never `git add`.
 Workspace prepare requires the workspace directory (ensure first); does
 not mkdir. Replica prepare requires a usable checkout. Prepare installs
 library files only. Git LFS skip-smudge and other host-tool adapters
-are future **hooks**, not in-process special cases.
+are **hooks** ([ADR 030](./030-lifecycle-hooks.md)), not in-process
+special cases.
 
 Unprepare removes dest files the library maps (untracked only).
 Checkout / workspace dir stay.
@@ -288,7 +292,8 @@ From **every** state, including invalid and prepared.
 
 - Top-level `yerk update` or revived `yerk ensure`
 - User-facing `yerk locals …`
-- Hook runner, direnv/mise/editor adapters, Git LFS skip-smudge
+- Hook runner → [ADR 030](./030-lifecycle-hooks.md) (no in-process
+  adapters here)
 - `pull` / `push`
 - Agent derivatives as replicas
 - Templating / secret injection
@@ -325,4 +330,5 @@ From **every** state, including invalid and prepared.
 - [013](./013-placement-policy-and-host-state.md) — state.json / rebind
 - [014](./014-host-local-path-model.md) — host paths
 - [016](./016-replica-create.md) — create vs materialize
+- [030](./030-lifecycle-hooks.md) — hook runner
 - [domain-and-near-term.md](../domain-and-near-term.md)

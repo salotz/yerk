@@ -59,6 +59,8 @@ type Config struct {
 	Domain map[string]OwnedHostStores `toml:"domain,omitempty"`
 	// Tag overlays catalog tag-owned stores.
 	Tag map[string]OwnedHostStores `toml:"tag,omitempty"`
+	// Hooks are lifecycle jobs (ADR 030). Host-only.
+	Hooks Hooks `toml:"hooks"`
 }
 
 // Host is optional host identity for locals overlay keys (ADR 027).
@@ -103,6 +105,8 @@ type HostProject struct {
 	Style StyleSpec `toml:"-"`
 	// Stores overlays project-owned catalog stores on this host.
 	Stores map[string]HostStore `toml:"stores,omitempty"`
+	// Hooks are job ids enabled for this project (ADR 030). Additive.
+	Hooks []string `toml:"hooks,omitempty"`
 }
 
 // ID returns the bare project identifier domain/name.
@@ -330,6 +334,12 @@ func loadConfigFile(path string, missingOK bool) (Config, error) {
 		return cfg, fmt.Errorf("parse config %s: %w", path, err)
 	}
 	if err := applyHostStyleSpecs(data, &cfg); err != nil {
+		return cfg, fmt.Errorf("config %s: %w", path, err)
+	}
+	if err := validateHooksTOML(data); err != nil {
+		return cfg, fmt.Errorf("config %s: %w", path, err)
+	}
+	if err := cfg.ValidateHooks(); err != nil {
 		return cfg, fmt.Errorf("config %s: %w", path, err)
 	}
 	return cfg, nil

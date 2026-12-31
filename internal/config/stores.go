@@ -24,6 +24,8 @@ type OwnedStores struct {
 // OwnedHostStores is a config.toml overlay nest for domain- or tag-owned stores.
 type OwnedHostStores struct {
 	Stores map[string]HostStore `toml:"stores"`
+	// Hooks are job ids enabled for every project in this domain (ADR 030).
+	Hooks []string `toml:"hooks,omitempty"`
 }
 
 // CatalogStore is one owned store definition.

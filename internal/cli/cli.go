@@ -17,11 +17,11 @@ import (
 	"github.com/salotz/yerk/internal/config"
 	"github.com/salotz/yerk/internal/envvars"
 	"github.com/salotz/yerk/internal/gitcmd"
+	"github.com/salotz/yerk/internal/hooks"
 	"github.com/salotz/yerk/internal/id"
 	"github.com/salotz/yerk/internal/project"
 	"github.com/salotz/yerk/internal/state"
 	"github.com/salotz/yerk/internal/version"
-	"github.com/salotz/yerk/internal/workspace"
 	"github.com/spf13/cobra"
 	"gopkg.in/yaml.v3"
 )
@@ -115,6 +115,15 @@ func Execute(ctx context.Context, streams IO, args []string) error {
 	root := NewRoot(streams)
 	root.SetArgs(args)
 	return root.ExecuteContext(ctx)
+}
+
+func ctxNoHooks(cmd *cobra.Command) context.Context {
+	ctx := cmd.Context()
+	noHooks, err := cmd.Flags().GetBool("no-hooks")
+	if err == nil && noHooks {
+		return hooks.WithDisabled(ctx)
+	}
+	return ctx
 }
 
 const longHelp = `yerk is a host-level multi-project manager.
@@ -603,6 +612,7 @@ Replica checkouts: yerk replica create.
 Universal forms: yerk get, yerk lookup.`, "project"),
 		RunE: requireSubcommand,
 	}
+	root.PersistentFlags().Bool("no-hooks", false, "Skip lifecycle hook jobs (ADR 030)")
 	root.AddCommand(newProjectGetCmd(streams))
 	root.AddCommand(newProjectStoreCmd(streams))
 	root.AddCommand(newProjectLookupCmd(streams))
@@ -732,6 +742,7 @@ func newReplicaCmd(streams IO) *cobra.Command {
 Universal reads: yerk get, yerk lookup.`, "replica"),
 		RunE: requireSubcommand,
 	}
+	root.PersistentFlags().Bool("no-hooks", false, "Skip lifecycle hook jobs (ADR 030)")
 	root.AddCommand(newReplicaGetCmd(streams))
 	root.AddCommand(newReplicaLookupCmd(streams))
 	root.AddCommand(newReplicaSubprojectsCmd(streams))
@@ -782,8 +793,7 @@ Prints the absolute replica path on stdout.`, "replica create"),
 			if ref.IsReplica() {
 				replica = ref.Replica
 			}
-			ctx := cmd.Context()
-			result, err := res.CreateReplica(ctx, p, replica, project.CreateReplicaOptions{
+			result, err := res.CreateReplica(ctxNoHooks(cmd), p, replica, project.CreateReplicaOptions{
 				Method:   methodFlag,
 				CLIStyle: styleFlag,
 				Network:  true,
@@ -1292,19 +1302,11 @@ See also: yerk path <project>, yerk replica create <project>.`, "project ensure"
 			}
 			res.CLIStyle = styleFlag
 			res.Warn = streams.Err
+			ctx := ctxNoHooks(cmd)
 			for _, p := range projects {
-				path, err := res.WorkspacePath(p)
+				path, err := res.EnsureWorkspace(ctx, p)
 				if err != nil {
 					return fmt.Errorf("%s: %w", p.ID(), err)
-				}
-				if err := workspace.EnsureDir(path); err != nil {
-					return err
-				}
-				if err := res.BindOnInit(p); err != nil {
-					return fmt.Errorf("%s: bind state: %w", p.ID(), err)
-				}
-				if err := res.RefreshLifecycle(p); err != nil {
-					return fmt.Errorf("%s: classify: %w", p.ID(), err)
 				}
 				fmt.Fprintf(streams.Out, "ensured %s -> %s\n", p.ID(), path)
 			}

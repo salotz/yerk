@@ -99,3 +99,37 @@ func TestDestroyWorkspaceCascadesCleanReplica(t *testing.T) {
 		t.Fatalf("workspace still exists: %v", err)
 	}
 }
+
+func TestPrepareWorkspaceRunsHook(t *testing.T) {
+	isolateState(t)
+	root := t.TempDir()
+	ws := filepath.Join(root, "devel", "yerk")
+	if err := os.MkdirAll(ws, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	marker := filepath.Join(ws, "hooked")
+	cfg := config.Config{
+		Workspace: config.Workspace{Style: "workspace-dir"},
+		Locals:    config.Locals{Method: "copy"},
+		Projects:  hostProjects(root, "personal/yerk", "devel/yerk"),
+		Hooks: config.Hooks{
+			Enable: []string{"mark"},
+			Jobs: []config.HookJob{{
+				ID:  "mark",
+				On:  []string{"project.prepare.post"},
+				Run: []string{"touch", marker},
+			}},
+		},
+	}
+	r, err := project.NewResolver(cfg, fakeGit{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := config.Project{Name: "yerk", Domain: "personal"}
+	if err := r.PrepareWorkspace(context.Background(), p, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(marker); err != nil {
+		t.Fatal(err)
+	}
+}

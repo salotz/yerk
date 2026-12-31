@@ -37,7 +37,8 @@ It speaks PRJX vocabulary; it does not redefine the PRJX spec.
 | **Change status**         | Observed git dirtiness / sync flags for a replica.                                                                                                                                                                            |
 | **Presence status**       | Whether the expected replica path is missing, present, or invalid on disk.                                                                                                                                                    |
 | **Lifecycle**             | Host FSM for a cataloged project (`declared` \| `workspace` \| `prepared` \| `invalid`) and each replica (`absent` \| `present` \| `prepared` \| `invalid`). Orthogonal to change status. Classify via `yerk state update` (ADR 027). |
-| **Local (config)**        | Host-only files installed from the **locals library** into a workspace or replica on **prepare**. Library layout ADR 027. Not a user-facing `yerk locals` command. Git-config adapters (LFS skip-smudge) are future hooks.                 |
+| **Local (config)**        | Host-only files installed from the **locals library** into a workspace or replica on **prepare**. Library layout ADR 027. Not a user-facing `yerk locals` command. Git-config adapters (LFS skip-smudge) are hooks (ADR 030), not locals.                 |
+| **Hook**                  | Host job on a lifecycle **transition** (`<part>.<atom>.pre\|post`). `run` (PATH argv) or `use` (script in config/data roots). Opt-in (`[hooks].enable` ∪ domain ∪ `[[projects]]`). Not a state. [ADR 030](./decisions/030-lifecycle-hooks.md). |
 | **Store**                 | Named application-data collection ([RFC 34](https://standards.salotz.info/rfcs/salotz.034_storage-vocabulary/)): sidecar, DVC CAS. Catalog `[stores.*]`. Not a git replica. [ADR 029](./decisions/029-catalog-stores.md). |
 | **Repository**            | One location of a store (`object-storage` or `share` URL). Host `config.toml` may overlay URL / method / endpoint / remote. Not a yerk replica. |
 
@@ -53,8 +54,9 @@ It speaks PRJX vocabulary; it does not redefine the PRJX spec.
 - **Presence ≠ lifecycle.** Presence is missing/present/invalid on a path.
   Lifecycle adds `declared` / `workspace` / `prepared` / `absent` and the
   prepare edge. Drift of host-local bytes is not a state.
-- **Hooks are not states.** User scripts may run on transitions later;
+- **Hooks are not states.** Jobs run on transitions ([ADR 030](./decisions/030-lifecycle-hooks.md));
   preparing is the process of going to `prepared`.
+- **Hook ≠ local.** Locals install files; hooks exec processes. Scripts are not the locals library.
 - **Store repository ≠ yerk replica.** Replica is a git checkout; a store repository is one location of sidecar/blob data.
 - **Store ≠ RFC 34 resource.** A resource is a dataset inside a store; yerk does not catalog resources in v1.
 
@@ -336,10 +338,11 @@ In scope:
    destroy; composers `project ready` / `replica ready`.
 9. **Stores** ([ADR 029](./decisions/029-catalog-stores.md)) — catalog stores/repositories, domain/tag/project bindings, host overlays.
    Read-only CLI (`yerk store`, `yerk project store`, `get ?store=`).
+10. **Lifecycle hooks** ([ADR 030](./decisions/030-lifecycle-hooks.md)) — hybrid jobs in host config; `run` / `use`; no builtins.
 
 Explicitly out of near-term (or blocked):
 
-- Hook runner (direnv/mise/editor adapters, Git LFS skip-smudge), FS watch daemon, port/resource
+- Contrib hook adapters (direnv/mise/editor, Git LFS skip-smudge as shipped files), FS watch daemon, port/resource
   tracking, mutagen, bulk domain-tree mapping, monorepo presets, `register`
   mutation UX.
 - rclone/DVC transfer, store hooks, bulk store dispatch, RFC 34 resource catalog.
