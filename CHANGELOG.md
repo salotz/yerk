@@ -9,6 +9,10 @@ Audience is end users.
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-30
+
+Replica prepare no longer applies Git LFS skip-smudge.
+
 ### Breakages
 
 - `[[projects]].lfs_skip_smudge` is gone. Replica prepare/unprepare no longer run `git lfs install --local --skip-smudge`. A leftover key in `config.toml` is ignored. Skip-smudge is a future hook, not a yerk special case ([ADR 027](./design/decisions/027-project-and-replica-lifecycle.md)).
@@ -100,7 +104,9 @@ First tagged release.
 - `--output json|yaml|table` on `get`, `lookup`, `status`, `context`, and `config resolve`.
 - GitHub Release plus packslip-signed linux/x64 archive.
 
-[Unreleased]: https://github.com/salotz/yerk/compare/v0.2.3...HEAD
+[Unreleased]: https://github.com/salotz/yerk/compare/v0.4.3...HEAD
+[0.4.3]: https://github.com/salotz/yerk/compare/v0.3.3...v0.4.3
+[0.3.3]: https://github.com/salotz/yerk/compare/v0.2.3...v0.3.3
 [0.2.3]: https://github.com/salotz/yerk/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/salotz/yerk/compare/v0.1.2...v0.2.2
 [0.1.2]: https://github.com/salotz/yerk/compare/v0.0.2...v0.1.2
